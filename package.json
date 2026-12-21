@@ -1,6 +1,6 @@
 {
   "name": "flashdroid-fullstack",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "private": true,
   "description": "Flashdroid 2.6 \u2014 full-stack Android + iOS flashing and repair suite (local backend, real adb/fastboot/idevicerestore)",
   "main": "server/index.js",

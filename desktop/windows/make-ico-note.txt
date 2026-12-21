@@ -1,0 +1,4 @@
+icons\flashdroid.ico is the Windows icon used by the Electron build and the
+shortcut created by the NSIS installer. To pin a custom shortcut by hand:
+right-click Flashdroid.bat -> Send to -> Desktop (create shortcut) ->
+Properties -> Change Icon -> browse to icons\flashdroid.ico.

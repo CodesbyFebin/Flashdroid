@@ -309,3 +309,26 @@ NOT BUILT rather than being faked.
 
 Tests: 21 unit + 80 stack + 15 smoke + 12 flash + 12 package + **43 suites** = 183
 assertions, all passing.
+
+
+---
+
+# 4.1 — desktop packaging
+
+- `desktop/linux|macos|windows` — launchers that start the backend and open the UI in a
+  Chrome/Edge app window, plus a `.desktop` entry, an `install.sh`, a `.command` and a
+  `make-app-bundle.sh` that produces a real `Flashdroid.app`.
+- `desktop/electron` — a shell that runs the backend with Electron's own Node
+  (`ELECTRON_RUN_AS_NODE=1`) on a free port, waits for `/api/health`, then loads the UI.
+  Renderer has `nodeIntegration:false`, `contextIsolation:true`, `sandbox:true` and an
+  empty preload bridge. `electron-builder` targets NSIS+portable / dmg / AppImage+deb.
+- `scripts/build-desktop.mjs` — assembles the four release ZIPs and `SHA256SUMS.txt`
+  (verified locally: the Linux bundle's launcher starts the backend and serves both UIs).
+- `.github/workflows/build-desktop.yml` — launcher bundles on Linux, native installers on
+  their own runners, all attached to the release on a `v*` tag.
+
+Honest correction: the "no Node needed" claim only holds for the Electron builds. The
+launcher ZIPs run the backend with the machine's own Node and say so in the readme, in
+the app and on the release page. The download links in the announcement point at
+Facebook CDN attachments (`scontent.xx.fbcdn.net`) which expire and cannot be checked
+against a checksum; the app links to the GitHub release instead.

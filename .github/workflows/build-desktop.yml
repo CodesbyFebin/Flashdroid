@@ -1,0 +1,121 @@
+name: Build Flashdroid Desktop
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # Launcher bundles (one ZIP per OS + All-OS). Linux runner: it has zip + sha256sum.
+  bundles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Install UI dependencies
+        run: cd web-app && npm ci
+      - name: Build both UIs
+        run: |
+          cd web-app && npm run build && cd ..
+          node scripts/build-web.mjs
+      - name: Build launcher bundles
+        run: node scripts/build-desktop.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flashdroid-bundles
+          path: dist-desktop/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flashdroid-checksums
+          path: dist-desktop/SHA256SUMS.txt
+
+  # Native installers, built on their own OS (cross-building them is unreliable).
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            script: dist:win
+            artifact: flashdroid-windows
+          - os: macos-latest
+            script: dist:mac
+            artifact: flashdroid-macos
+          - os: ubuntu-latest
+            script: dist:linux
+            artifact: flashdroid-linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Build the UI the desktop app bundles
+        run: |
+          cd web-app
+          npm ci
+          npm run build
+      - name: Build the legacy single-file UI
+        run: node scripts/build-web.mjs
+      - name: Assemble desktop/app (server + UI)
+        shell: bash
+        run: |
+          mkdir -p desktop/app
+          cp -r server desktop/app/
+          mkdir -p desktop/app/web-app
+          cp -r web-app/dist desktop/app/web-app/dist
+          cp -r web desktop/app/
+          rm -rf desktop/app/web/parts
+          cp package.json README.md LICENSE desktop/app/ 2>/dev/null || true
+      - name: Install Electron dependencies
+        run: cd desktop/electron && npm install
+      - name: Build installer
+        run: cd desktop/electron && npm run ${{ matrix.script }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            desktop/dist-native/*.exe
+            desktop/dist-native/*.dmg
+            desktop/dist-native/*.AppImage
+            desktop/dist-native/*.deb
+          if-no-files-found: warn
+
+  # Attach everything to the GitHub release for the pushed tag.
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [bundles, native]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts }
+      - name: Collect assets
+        run: |
+          mkdir -p release-assets
+          find artifacts -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name 'SHA256SUMS.txt' \) -exec cp {} release-assets/ \;
+          ls -lh release-assets
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          body: |
+            **FLASHDROID ${{ github.ref_name }}**
+
+            | what | file |
+            |---|---|
+            | Windows launcher (needs Node 18+) | `Flashdroid-Windows-*.zip` |
+            | macOS launcher (needs Node 18+) | `Flashdroid-macOS-*.zip` |
+            | Linux launcher (needs Node 18+) | `Flashdroid-Linux-*.zip` |
+            | All OS + source + Electron project | `Flashdroid-AllOS-*.zip` |
+            | Native installers | `.exe` / `.dmg` / `.AppImage` / `.deb` above |
+
+            The launcher ZIPs run the app with the Node already on your machine.
+            The native installers bundle their own runtime and need nothing installed.
+            Builds are unsigned — SmartScreen/Gatekeeper warnings are expected.
+            Checksums are in `SHA256SUMS.txt`.

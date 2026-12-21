@@ -1,5 +1,5 @@
 /* ================= data constants ================= */
-const VERSION='2.8.0 MATRIX';
+const VERSION='4.1.0 FINAL MAX';
 const VENDORS=[0x18d1,0x04e8,0x2717,0x2a70,0x05c6,0x22b8,0x0fce,0x1004,0x0bb4,0x12d1,0x22d9,0x0b05];
 const SIM_DEVICES={
   shiba:{label:'Pixel 8 · shiba',android:'15',fp:'google/shiba/shiba:15/AP4A.241205.013/12621605:user/release-keys',serial:'SIM3A281FDH00X1'},

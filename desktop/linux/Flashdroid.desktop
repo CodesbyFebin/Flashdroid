@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=FLASHDROID
+GenericName=Android Flashing Tool
+Comment=Flash, root, repair and mirror Android devices over a local backend
+Exec=/opt/flashdroid/launch.sh
+Icon=/opt/flashdroid/icons/icon-256.png
+Terminal=false
+Categories=Utility;Development;
+StartupWMClass=Flashdroid
+Keywords=android;fastboot;adb;flash;recovery;

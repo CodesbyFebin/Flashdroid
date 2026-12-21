@@ -4,7 +4,7 @@
 Intense hacker-green Matrix rain UI, safety-gated verified flashing workflow, and every
 tool in one place.
 
-`v4.0.0 · Final Max · Matrix Edition`
+`v4.1.0 · Final Max · Matrix Edition`
 
 ![FLASHDROID](docs/poster.png)
 
@@ -20,6 +20,24 @@ gates before anything is written.
 Every tool in the app is labelled **LIVE**, **GUIDED** or **NOT BUILT**. Nothing claims
 a flash, a jailbreak or a restore that did not happen. The in-app scorecard lists what
 is missing instead of rounding up.
+
+## Download
+
+Everything is published on the **[release page](https://github.com/CodesbyFebin/Flashdroid/releases/latest)**
+with `SHA256SUMS.txt`. Links posted in chats or file-sharing CDNs expire — use the release page.
+
+| build | what it is | needs |
+|---|---|---|
+| `Flashdroid-Windows-*.zip` | launcher + app | Node.js 18+ |
+| `Flashdroid-macOS-*.zip` | launcher + `.app` builder + app | Node.js 18+ |
+| `Flashdroid-Linux-*.zip` | launcher + `.desktop` + `install.sh` + app | Node.js 18+ |
+| `Flashdroid-AllOS-*.zip` | all of the above + Electron project + source | — |
+| `.exe` / `.dmg` / `.AppImage` / `.deb` | native installers built by CI | nothing (bundles its runtime) |
+
+The launcher ZIPs start the backend with the Node already on your machine and open the
+UI in a Chrome/Edge app window. The native installers (Electron) bundle their own Node,
+so they need nothing installed. All builds are unsigned: SmartScreen and Gatekeeper will
+warn, and "Run anyway / Open Anyway" is the expected step.
 
 ## Quick start
 
@@ -103,6 +121,9 @@ changed device. Calls from other origins are refused; mutating calls need
 ## Layout
 
 ```
+desktop/                 launchers (windows/macos/linux), Electron shell, icons
+scripts/build-desktop.mjs  builds the four launcher ZIPs into dist-desktop/
+.github/workflows/       CI: launcher bundles + native installers on a v* tag
 server/index.js          HTTP + SSE + static UI (127.0.0.1:8756)
 server/lib/api.js        routes: inspect, plan, jobs, receipts, records
 server/lib/safety.js     operation catalogue, six gates, plan tokens

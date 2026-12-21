@@ -351,6 +351,35 @@ export const Settings: React.FC<{ rain: boolean; setRain: (v: boolean) => void }
         <p className="mt-2 text-[10px] leading-relaxed text-faint">Device I/O runs on the local backend. Records, hashes and the receipt chain live in data/ on this machine — no accounts, no cloud.</p>
       </Card>
       <Card className="lg:col-span-2">
+        <Head icon={<Download size={13} />} right={<Pill tone="green">v{health?.version || '4.1.0'}</Pill>}>Desktop builds</Head>
+        <p className="mb-2 text-[11px] text-muted">
+          The launcher ZIPs start this backend on your machine and open it in a Chrome/Edge app window — they need Node.js 18+ installed. The native installers (built by the release workflow) bundle their own runtime and need nothing.
+        </p>
+        <div className="grid gap-1.5 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['Windows', 'launcher .zip · needs Node 18+'],
+            ['macOS', 'launcher .zip · needs Node 18+'],
+            ['Linux', 'launcher .zip · needs Node 18+'],
+            ['All OS + source', 'app + Electron project + source'],
+          ].map(([os, note]) => (
+            <a
+              key={os}
+              href="https://github.com/CodesbyFebin/Flashdroid/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 rounded-lg border border-[rgba(45,255,143,.2)] px-2 py-1.5 hover:border-neon"
+            >
+              <Download size={12} className="text-neon" />
+              <span className="min-w-0"><span className="block text-[11px] text-[#e6fff1]">{os}</span><span className="block truncate font-term text-[9px] text-faint">{note}</span></span>
+            </a>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[10px] text-faint">
+          Downloads live on the GitHub release page, with <span className="font-term">SHA256SUMS.txt</span>. Links posted elsewhere (chat attachments, file-sharing CDNs) expire and cannot be verified — use the release page.
+        </p>
+      </Card>
+
+      <Card className="lg:col-span-2">
         <Head icon={<Trash2 size={13} />} right={<Pill tone="dim">LOCAL</Pill>}>Missing tools</Head>
         {(health?.missingTools || []).length === 0 ? <Empty>All host tools are installed.</Empty> : (health?.missingTools || []).map((m) => (
           <div key={m.id} className="border-b border-[rgba(45,255,143,.06)] py-1 font-term text-[10px]">

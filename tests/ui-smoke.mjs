@@ -45,7 +45,7 @@ try {
     nav: document.querySelectorAll('[data-nav]').length,
     brand: document.body.innerText.includes('FLASHDROID'),
     edition: document.body.innerText.includes('MATRIX EDITION'),
-    version: /V4\.0\.0/.test(document.body.innerText),
+    version: /V4\.1\.0/.test(document.body.innerText),
     rain: !!document.querySelector('canvas'),
     status: document.body.innerText.includes('Ready'),
     backend: document.body.innerText.includes('LOCAL BACKEND') || document.body.innerText.includes('BACKEND'),
@@ -53,7 +53,7 @@ try {
   check('document title is FLASHDROID', /FLASHDROID/.test(shell.title), shell.title);
   check('23 nav sections present', shell.nav >= 23, String(shell.nav));
   check('brand + edition badges render', shell.brand && shell.edition);
-  check('version badge shows 4.0.0', shell.version);
+  check('version badge shows 4.1.0', shell.version);
   check('matrix rain canvas mounted', shell.rain);
   check('status bar renders', shell.status);
   check('backend state visible', shell.backend);

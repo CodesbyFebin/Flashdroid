@@ -15,7 +15,7 @@ const samsung = require('./providers/samsung');
 const sim = require('./providers/sim');
 const pkgLib = require('./package');
 
-const VERSION = '4.0.0';
+const VERSION = '4.1.0';
 const BUILD = new Date().toISOString().slice(0, 16).replace('T', ' ');
 
 const session = { device: null, at: null };
