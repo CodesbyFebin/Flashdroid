@@ -14,7 +14,7 @@ const S={
   antiRollback:'same',
   realInfo:{},realName:'',adbAuthorized:false,adbFeatures:'',
   logs:[
-    {t:now(),level:'SYS',msg:'Flashdroid 2.8 · Matrix edition · console ready. Backend client starting — simulation works with no hardware at all.'},
+    {t:now(),level:'SYS',msg:'Flashdroid 4.1 · Matrix edition · console ready. Backend client starting — simulation works with no hardware at all.'},
   ],
   consoleOpen:true,checks:{},queue:[],busy:false,gateMsg:'',
   partStatus:{},osSearch:'',osFilter:'all',selectedOs:'',overrideCode:'',disableVerity:false,

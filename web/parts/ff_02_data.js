@@ -128,7 +128,7 @@ const NAV=[
   {id:'receipts',label:'Receipts & Verify',icon:'check'},
   {id:'devices',label:'Device Database',icon:'phone'},
   {id:'drivers',label:'Drivers & Guide',icon:'book'},
-  {id:'release',label:'Release 2.8',icon:'radio'},
+  {id:'release',label:'Release 4.1',icon:'radio'},
   {id:'logs',label:'Logs & History',icon:'scroll'},
 ];
 const TITLES={dashboard:'Dashboard',bootloader:'Bootloader',flash:'Flash OS',partitions:'Partitions',root:'Root Lab',shell:'ADB Shell',recovery:'Recovery & Sideload',drivers:'Drivers & Guide',logs:'Logs & History',odin:'Odin — Samsung (Guided)',rescue:'Rescue Decision Tree',backup:'Backup & Restore',receipts:'Post-Flash Verification & Receipts',release:'Release & Reproducibility',devices:'Device Intelligence Database',ios:'iOS — Restore, Recovery & Repair'};

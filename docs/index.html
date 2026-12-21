@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLASHDROID — Android flashing, repair and diagnostics</title>
+<meta name="description" content="FLASHDROID drives adb, fastboot and idevicerestore on a local backend. Six gates, typed confirmation, hash-chained receipts. Windows, macOS, Linux.">
+<meta property="og:title" content="FLASHDROID — Android flashing, repair and diagnostics">
+<meta property="og:description" content="A local backend owns the USB stack; the React UI is the console. Six gates, plan tokens, receipts. Windows, macOS, Linux.">
+<meta property="og:image" content="./social-preview.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="./icon-256.png">
+<style>
+  :root{
+    --bg:#020604; --panel:#041008; --line:rgba(45,255,143,.22); --line-soft:rgba(45,255,143,.14);
+    --ink:#e8fff1; --muted:#7d9688; --faint:#55705f; --neon:#2dff8f; --bright:#00ff41; --amber:#ffb02e; --red:#ff5470;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Space Grotesk",ui-sans-serif,system-ui,sans-serif}
+  .mono{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
+  a{color:var(--neon)}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+  header.top{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid var(--line-soft)}
+  header.top .logo{color:var(--neon);filter:drop-shadow(0 0 8px rgba(45,255,143,.5))}
+  header.top .wm{font-weight:800;letter-spacing:.1em;font-size:17px}
+  header.top .sub{font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+  header.top nav{margin-left:auto;display:flex;gap:16px;font-size:12.5px}
+  header.top nav a{color:var(--muted);text-decoration:none}
+  header.top nav a:hover{color:var(--neon)}
+  .hero{display:grid;gap:26px;grid-template-columns:1.15fr .85fr;align-items:center;padding:34px 0 26px}
+  .hero h1{font-size:clamp(30px,5vw,50px);line-height:1.03;margin:0 0 10px;letter-spacing:-.01em}
+  .hero h1 span{color:var(--bright);text-shadow:0 0 26px rgba(0,255,65,.35)}
+  .kicker{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.18em;color:var(--neon);text-transform:uppercase}
+  .hero p.lede{color:var(--muted);font-size:15.5px;margin:12px 0 18px;max-width:56ch}
+  .badges{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
+  .pill{font-family:ui-monospace,monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);border-radius:5px;padding:3px 8px;color:var(--muted)}
+  .pill.on{background:var(--bright);border-color:var(--bright);color:#021207;font-weight:700}
+  .cta{display:flex;flex-wrap:wrap;gap:10px}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#06180c;color:var(--ink);border-radius:10px;padding:11px 16px;font-size:13px;font-weight:600;text-decoration:none}
+  .btn:hover{border-color:var(--neon);color:var(--neon);box-shadow:0 0 16px rgba(0,255,65,.18)}
+  .btn.primary{background:var(--bright);border-color:var(--bright);color:#021207;box-shadow:0 0 24px rgba(0,255,65,.35)}
+  .btn.primary:hover{color:#021207;filter:brightness(1.08)}
+  .shot{border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 30px rgba(0,255,65,.08)}
+  .shot img{display:block;width:100%;height:auto}
+  section{padding:30px 0;border-top:1px solid var(--line-soft)}
+  .dl{display:grid;gap:10px;grid-template-columns:repeat(2,1fr)}
+  .dlcard{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;gap:2px 12px;align-items:center;
+    border:1px solid var(--line);border-radius:12px;background:rgba(3,12,6,.7);padding:13px 15px;text-decoration:none;color:inherit;transition:.15s}
+  .dlcard:hover{border-color:var(--neon);box-shadow:0 0 22px rgba(0,255,65,.14);transform:translateY(-1px)}
+  .dlcard .os{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--neon);font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;min-width:66px}
+  .dlcard .fname{grid-column:2;grid-row:1;font-size:12px;color:var(--ink);word-break:break-all}
+  .dlcard .meta{grid-column:2;grid-row:2;font-size:11px;color:var(--muted)}
+  .dlcard .meta b{color:var(--ink);font-weight:600}
+  .dlcard .go{grid-column:3;grid-row:1/3;white-space:nowrap;font-family:ui-monospace,monospace;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#021207;background:var(--bright);border-radius:7px;padding:7px 12px;font-weight:700}
+  .dlrow{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:12px;font-size:11.5px}
+  .dlrow code{background:rgba(0,255,65,.08);padding:2px 6px;border-radius:4px}
+  .dim{color:var(--faint)}
+  .note{margin:12px 0 0;font-size:12px;color:var(--faint)}
+  @media(max-width:860px){.dl{grid-template-columns:1fr}}
+  h2{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:0 0 14px;font-weight:700}
+  .grid{display:grid;gap:10px}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .card{border:1px solid var(--line-soft);border-radius:12px;background:rgba(3,12,6,.6);padding:14px}
+  .card h3{margin:0 0 4px;font-size:13.5px}
+  .card p{margin:0;font-size:12.5px;color:var(--muted)}
+  .card .state{font-family:ui-monospace,monospace;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase}
+  .live{color:var(--neon)} .guided{color:var(--amber)} .no{color:var(--red)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line-soft)}
+  th{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  td.mono{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--muted)}
+  pre{background:rgba(1,8,3,.9);border:1px solid var(--line-soft);border-radius:10px;padding:12px 14px;overflow:auto;font-family:ui-monospace,monospace;font-size:12px;color:#cfe9d8}
+  .warn{border-left:3px solid var(--amber);background:rgba(255,176,46,.06);padding:12px 14px;border-radius:8px;font-size:13px;color:#e8d9b8}
+  footer{padding:26px 0 40px;border-top:1px solid var(--line-soft);color:var(--faint);font-size:12px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+  @media(max-width:860px){.hero{grid-template-columns:1fr}.g3,.g2{grid-template-columns:1fr}header.top nav{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <svg class="logo" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 2.3 20.4 7v10L12 21.7 3.6 17V7z"/><path d="M13.4 6.6 8.7 13.2h2.9l-.9 4.4 4.7-6.6h-2.9z" fill="currentColor" stroke="none"/>
+    </svg>
+    <div><div class="wm">FLASHDROID</div><div class="sub">Android modern UI flashing tool</div></div>
+    <nav>
+      <a href="#downloads">Downloads</a>
+      <a href="#what">What it does</a>
+      <a href="#state">What's real</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/CodesbyFebin/Flashdroid">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <div class="kicker">v4.1.0 · Final Max · Matrix edition</div>
+      <h1>Flash. Root. Repair.<br><span>Verify everything.</span></h1>
+      <div class="badges">
+        <span class="pill on">Windows</span><span class="pill on">macOS</span><span class="pill on">Linux</span>
+        <span class="pill">Local backend</span><span class="pill">No account</span><span class="pill">Apache-2.0</span>
+      </div>
+      <p class="lede">
+        A local backend owns the USB stack — <span class="mono">adb</span>, <span class="mono">fastboot</span>,
+        <span class="mono">libimobiledevice</span>, <span class="mono">idevicerestore</span>, <span class="mono">heimdall</span>.
+        The React UI is the console. Every destructive action passes six gates, a single-use plan token, a typed word and
+        a hash-chained receipt. Nothing leaves your machine.
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="#downloads">Download v4.1.0</a>
+        <a class="btn" href="./demo.html">Static UI demo</a>
+        <a class="btn" href="https://github.com/CodesbyFebin/Flashdroid">Source</a>
+      </div>
+    </div>
+    <div class="shot"><img src="./poster.png" alt="FLASHDROID poster"></div>
+  </div>
+
+
+  <section id="downloads">
+    <h2>Downloads · v4.1.0</h2>
+    <div class="dl">
+      <a class="dlcard" href="https://github.com/CodesbyFebin/Flashdroid/releases/download/v4.1.0/Flashdroid-Windows-v4.1.0.zip">
+        <span class="os"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.4v7.1H3zM11.6 4.2 21 3v8.5h-9.4zM3 12.5h7.5v7.1L3 18.5zM11.6 12.5H21V21l-9.4-1.3z"/></svg> Windows</span>
+        <span class="fname mono">Flashdroid-Windows-v4.1.0.zip</span>
+        <span class="meta"><b>811 KB</b> · launcher + app · needs Node 18+</span>
+        <span class="go">Download</span>
+      </a>
+      <a class="dlcard" href="https://github.com/CodesbyFebin/Flashdroid/releases/download/v4.1.0/Flashdroid-macOS-v4.1.0.zip">
+        <span class="os"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7c0-2 1.6-3 1.7-3.1-.9-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.6.8-3.3 2-1.4 2.5-.4 6.2 1 8.2.7 1 1.5 2.1 2.6 2 1-.1 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3 0 0-2.1-.8-2.2-3.1zM14.5 6.3c.6-.7 1-1.6.9-2.6-.9.1-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.5 1 .1 2-.5 2.5-1.2z"/></svg> macOS</span>
+        <span class="fname mono">Flashdroid-macOS-v4.1.0.zip</span>
+        <span class="meta"><b>811 KB</b> · launcher + .app builder · needs Node 18+</span>
+        <span class="go">Download</span>
+      </a>
+      <a class="dlcard" href="https://github.com/CodesbyFebin/Flashdroid/releases/download/v4.1.0/Flashdroid-Linux-v4.1.0.zip">
+        <span class="os"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2c-2.2 0-3.2 2.1-3.2 4.3 0 1.6-.4 2.5-1.1 3.7-.9 1.5-1.9 2.7-1.9 4.6 0 2.6 2.1 4.6 6.2 4.6s6.2-2 6.2-4.6c0-1.9-1-3.1-1.9-4.6-.7-1.2-1.1-2.1-1.1-3.7C15.2 4.1 14.2 2 12 2zm-1.6 4.2a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4zm3.2 0a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4zM12 8.6c.9 0 1.9.7 1.9 1.2 0 .3-.9.9-1.9.9s-1.9-.6-1.9-.9c0-.5 1-1.2 1.9-1.2z"/></svg> Linux</span>
+        <span class="fname mono">Flashdroid-Linux-v4.1.0.zip</span>
+        <span class="meta"><b>811 KB</b> · launcher + .desktop + install.sh · needs Node 18+</span>
+        <span class="go">Download</span>
+      </a>
+      <a class="dlcard" href="https://github.com/CodesbyFebin/Flashdroid/releases/download/v4.1.0/Flashdroid-AllOS-v4.1.0.zip">
+        <span class="os"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2.3 20.4 7v10L12 21.7 3.6 17V7z"/><path d="M13.4 6.6 8.7 13.2h2.9l-.9 4.4 4.7-6.6h-2.9z" fill="currentColor" stroke="none"/></svg> Portable · All OS</span>
+        <span class="fname mono">Flashdroid-AllOS-v4.1.0.zip</span>
+        <span class="meta"><b>3.1 MB</b> · every launcher + Electron project + source · nothing to install</span>
+        <span class="go">Download</span>
+      </a>
+    </div>
+    <div class="dlrow">
+      <span class="mono"><a href="https://github.com/CodesbyFebin/Flashdroid/releases/download/v4.1.0/SHA256SUMS.txt">SHA256SUMS.txt</a></span>
+      <span class="mono dim">verify: <code>sha256sum -c SHA256SUMS.txt</code></span>
+      <span class="mono"><a href="https://github.com/CodesbyFebin/Flashdroid/releases/latest">all releases →</a></span>
+    </div>
+    <p class="note">
+      Native installers (<span class="mono">.exe</span>, <span class="mono">.dmg</span>, <span class="mono">.AppImage</span>,
+      <span class="mono">.deb</span>) and the portable Windows <span class="mono">.exe</span> are produced by the CI workflow and
+      appear on the <a href="https://github.com/CodesbyFebin/Flashdroid/releases/latest">release page</a> when that run finishes —
+      they are not attached to every release by hand, so they are not linked here as if they were.
+    </p>
+  </section>
+
+  <section id="what">
+    <h2>What it does</h2>
+    <div class="grid g3">
+      <div class="card"><h3>Flash</h3><p>fastboot flash / update / boot / erase, A/B slots, sparse images, capacity checks against the real partition size.</p></div>
+      <div class="card"><h3>Packages</h3><p>OTA <span class="mono">payload.bin</span> extraction (REPLACE / XZ / BZ), Odin <span class="mono">tar.md5</span> verify → PIT check → heimdall, iOS restore from a signed IPSW.</p></div>
+      <div class="card"><h3>Repair</h3><p>Root pipeline with a stored stock image, debloat, recovery catalogue, DFU helper, iTunes error decoder, rescue playbooks.</p></div>
+      <div class="card"><h3>Privacy</h3><p>Score ring, Private DNS, AppOps generator, per-brand telemetry script, ROM comparison, and a log scrubber that runs in the page.</p></div>
+      <div class="card"><h3>Diagnostics</h3><p>11 tests: colour sweep, touch grid, motion sensors, L/R audio, mic meter, camera, CPU benchmark — plus real <span class="mono">dumpsys battery</span>.</p></div>
+      <div class="card"><h3>Evidence</h3><p>Every job ends in an append-only receipt; the chain is recomputed on demand and names the first altered record.</p></div>
+    </div>
+  </section>
+
+  <section id="state">
+    <h2>What is real, honestly</h2>
+    <div class="grid g2">
+      <div class="card">
+        <p><span class="state live">LIVE</span> — runs real tooling on your machine: flashing, ADB, package extraction, Odin, iOS restore, receipts, diagnostics battery, recovery boot/flash.</p>
+        <p style="margin-top:8px"><span class="state guided">GUIDED</span> — prepares the command and checks the tool is installed: scrcpy mirror, DSU/GSI, DFU timing.</p>
+      </div>
+      <div class="card">
+        <p><span class="state guided">REFERENCE</span> — catalogues and playbooks: ROM library, device database, drivers, rescue.</p>
+        <p style="margin-top:8px"><span class="state no">NOT BUILT</span> — App Manager, a file-transfer browser, repair-shop job cards, QR generator. Listed in the app's own scorecard rather than implied.</p>
+      </div>
+    </div>
+    <div class="warn" style="margin-top:12px">
+      <b>This page is not the app.</b> The demo below is the single-file UI with no backend: every device action is
+      disabled there. The real thing runs on your machine — <span class="mono">node server/index.js</span> — because
+      flashing needs the USB stack, and a web page does not have one.
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <table>
+      <tr><th>build</th><th>what it is</th><th>needs</th></tr>
+      <tr><td>Windows / macOS / Linux launcher <span class="mono">.zip</span></td><td>starts the backend, opens the UI in a Chrome/Edge app window</td><td class="mono">Node.js 18+</td></tr>
+      <tr><td>All-OS <span class="mono">.zip</span></td><td>the above plus the Electron project and full source</td><td class="mono">—</td></tr>
+      <tr><td><span class="mono">.exe</span> / <span class="mono">.dmg</span> / <span class="mono">.AppImage</span> / <span class="mono">.deb</span></td><td>native installers built by CI; bundle their own runtime</td><td class="mono">nothing</td></tr>
+    </table>
+<pre># from a checkout
+node server/index.js          # http://127.0.0.1:8756
+cd web-app &amp;&amp; npm install &amp;&amp; npm run build   # rebuild the UI
+
+# verify a download
+sha256sum -c SHA256SUMS.txt</pre>
+    <p style="color:var(--muted);font-size:13px">
+      Host tools are listed by the app itself, with the install command for your OS
+      (<span class="mono">adb</span>, <span class="mono">fastboot</span>, <span class="mono">libimobiledevice</span>,
+      <span class="mono">heimdall</span>, <span class="mono">xz</span>, <span class="mono">lz4</span>, <span class="mono">scrcpy</span>).
+      Builds are unsigned — SmartScreen and Gatekeeper will warn.
+    </p>
+  </section>
+
+  <footer>
+    <span>Apache-2.0 · <a href="https://github.com/CodesbyFebin/Flashdroid/blob/main/AUDIT.md">audit notes</a> · <a href="https://github.com/CodesbyFebin/Flashdroid/blob/main/CHANGELOG.md">changelog</a></span>
+    <span class="mono">unlocking wipes data · flashing can brick · you own the risk</span>
+  </footer>
+</div>
+</body>
+</html>

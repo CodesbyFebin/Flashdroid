@@ -297,7 +297,7 @@ function renderTopbarInner(){
   const badgeCls=S.transport==='sim'?'warn':S.transport==='none'?'bad':'ok';
   let html='';
   html+='<div class="brandblock">'+mxLogo(26)+'<div><div class="wm">FLASHDROID</div><div class="wmsub">Android modern UI flashing tool</div></div>';
-  html+='<span class="pill new">New version V'+esc(S.srv.version||VERSION.replace(/[^0-9.].*$/,'')||'2.7.0')+'</span>';
+  html+='<span class="pill new">New version V'+esc(S.srv.version||VERSION.replace(/[^0-9.].*$/,'')||'4.1.0')+'</span>';
   html+='<span class="pill ed">Matrix edition</span></div>';
   html+='<nav class="toptabs" aria-label="Quick sections">';
   for(const [id,label] of MX_TABS)html+='<button class="toptab'+(S.section===id?' act':'')+'" data-nav="'+id+'">'+esc(label)+'</button>';
@@ -316,7 +316,7 @@ function renderNav(){
   html+='<div class="navfoot">';
   html+='<div class="navuser"><span class="av">'+icon('shield',12)+'</span><div><b>Local operator</b><span>'+(S.srv.online?'Pro session':'offline')+'</span></div></div>';
   html+='<div class="navsys"><span class="dot '+(S.srv.online?'on':'off')+'" style="width:6px;height:6px"></span>'+(S.srv.online?'SYSTEM ONLINE':'BACKEND OFFLINE')+'</div>';
-  html+='<div class="navver">v'+(S.srv.version||'2.7.0')+'-stable</div>';
+  html+='<div class="navver">v'+(S.srv.version||'4.1.0')+'-stable</div>';
   html+='<button class="btn btn-sm" id="nav-help" style="justify-content:center">Shortcuts (?)</button>';
   html+='</div>';
   nav.innerHTML=html;
@@ -338,7 +338,7 @@ function renderStatusBar(){
     '<div class="grp"><span class="dot '+(S.transport==='none'?'off':'on')+'" style="width:6px;height:6px"></span>'+
       (S.transport==='none'?'<b>Ready</b> · no device':'<b>Ready</b> · '+esc(name)+' · '+esc(transport)+' · USB · ADB: '+esc(serial))+'</div>'+
     '<div class="grp mid">Matrix rain engine: '+(RAIN.running?'<b>ACTIVE</b>':'paused')+' · katakana.exe · 18 fps · gates '+(S.serverGates?(S.serverGates.filter(g=>g.pass).length+'/'+S.serverGates.length):'idle')+'</div>'+
-    '<div class="grp">'+esc(speed)+' · '+esc(clock)+' · v'+esc(S.srv.version||'2.7.0')+'</div>';
+    '<div class="grp">'+esc(speed)+' · '+esc(clock)+' · v'+esc(S.srv.version||'4.1.0')+'</div>';
 }
 
 function firstPaint(){

@@ -42,6 +42,18 @@ UI in a Chrome/Edge app window. The native installers (Electron) bundle their ow
 so they need nothing installed. All builds are unsigned: SmartScreen and Gatekeeper will
 warn, and "Run anyway / Open Anyway" is the expected step.
 
+## GitHub Pages
+
+`docs/` is a ready Pages site: a landing page with the per-platform downloads, and
+`docs/demo.html` — the single-file UI with a banner saying it has no backend.
+
+One-time setup (Settings → Pages): **Source: Deploy from a branch**, branch `main`,
+folder **`/docs`**. Social preview (Settings → General → Social preview) uses
+`docs/social-preview.png` (1280×640).
+
+Nothing in `docs/` claims the demo can flash: the landing page states that device
+actions need the local backend, because a web page has no USB stack.
+
 ## Quick start
 
 ```bash
@@ -169,4 +181,6 @@ a phone.
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
+Apache-2.0 — see [LICENSE](LICENSE). Some third-party export packs for this project ship
+an MIT licence; this repository is Apache-2.0 and that is deliberate. Changing it is the
+copyright holder's call, not a packaging detail.
