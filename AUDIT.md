@@ -332,3 +332,17 @@ launcher ZIPs run the backend with the machine's own Node and say so in the read
 the app and on the release page. The download links in the announcement point at
 Facebook CDN attachments (`scontent.xx.fbcdn.net`) which expire and cannot be checked
 against a checksum; the app links to the GitHub release instead.
+
+### 4.1.1 — the desktop shell is testable without Electron
+
+`npm install` for Electron failed in this sandbox (`connect ECONNREFUSED` on the binary
+download — the registry is reachable, GitHub release assets are not), so the native
+installers could not be produced here. Instead of leaving the shell unverified, its
+backend control was extracted into `desktop/electron/server-control.js` (no `electron`
+import): free-port selection, health polling, app-directory resolution and spawning the
+backend. `tests/desktop-shell.mjs` exercises that real module with plain Node — including
+starting the actual server, reading `/api/health`, fetching the UI, and confirming that
+killing the child stops the backend. 12 assertions.
+
+`main.js` now only does window/menu/dialog work on top of that module, which is why the
+shell's logic is covered even though its window cannot be opened in a headless sandbox.

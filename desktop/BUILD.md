@@ -80,6 +80,22 @@ Useful while iterating: it opens the real Electron window against the real backe
    `sandbox:true`, empty preload bridge).
 5. Kills the backend when the app quits.
 
+## Network requirement (the usual failure)
+
+`npm install` in `desktop/electron` fetches two different things: the npm packages from
+`registry.npmjs.org`, and the **Electron binary** from GitHub release assets. A machine
+(or sandbox) that can reach the registry but not GitHub release hosts fails with:
+
+```
+npm error path .../node_modules/electron
+npm error command sh -c node install.js
+npm error RequestError: connect ECONNREFUSED <ip>:443
+```
+
+That is the network, not the project. Options: run it on a machine with normal internet,
+let the GitHub Actions runner do it, or mirror the binary and point
+`ELECTRON_MIRROR` / `ELECTRON_CUSTOM_DIR` at your mirror.
+
 ## Signing
 
 The builds are **unsigned**. Expect:

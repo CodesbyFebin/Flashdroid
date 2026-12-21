@@ -3,68 +3,28 @@
    Runs the bundled backend with Electron's own Node runtime (ELECTRON_RUN_AS_NODE),
    waits for it to answer, then shows the UI in a real window. No system Node needed. */
 const { app, BrowserWindow, Menu, shell, dialog } = require('electron');
-const { spawn } = require('node:child_process');
-const net = require('node:net');
 const path = require('node:path');
-const fs = require('node:fs');
+const { freePort, waitForHealth, resolveAppDir, startBackend } = require('./server-control');
 
 let server = null;
 let win = null;
 let baseUrl = null;
 
-const freePort = () =>
-  new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.unref();
-    srv.on('error', reject);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address();
-      srv.close(() => resolve(port));
-    });
-  });
-
-async function waitForHealth(url, tries = 80) {
-  for (let i = 0; i < tries; i++) {
-    try {
-      const r = await fetch(`${url}/api/health`);
-      if (r.ok) return true;
-    } catch { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  return false;
-}
-
-function serverDir() {
-  const packaged = path.join(process.resourcesPath || '', 'app');
-  if (fs.existsSync(path.join(packaged, 'server', 'index.js'))) return packaged;
-  // dev: desktop/electron -> ../../  (repo root) -> app/ if built by scripts/build-desktop.mjs
-  const dev = path.resolve(__dirname, '..', 'app');
-  if (fs.existsSync(path.join(dev, 'server', 'index.js'))) return dev;
-  return path.resolve(__dirname, '..', '..');
-}
-
 async function startServer() {
-  const dir = serverDir();
-  const entry = path.join(dir, 'server', 'index.js');
-  if (!fs.existsSync(entry)) throw new Error(`backend not found at ${entry}`);
+  const dir = resolveAppDir();
   const port = await freePort();
   baseUrl = `http://127.0.0.1:${port}`;
-  server = spawn(process.execPath, [entry], {
-    cwd: dir,
-    env: {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: '1',       /* use Electron's bundled Node */
-      PORT: String(port),
-      FLASHDROID_PORT: String(port),
+  server = startBackend({
+    appDir: dir,
+    port,
+    execPath: process.execPath,          /* Electron's own Node, via ELECTRON_RUN_AS_NODE */
+    onStdout: (d) => process.stdout.write(`[backend] ${d}`),
+    onStderr: (d) => process.stderr.write(`[backend] ${d}`),
+    onExit: (code) => {
+      if (code !== 0 && win && !win.isDestroyed()) {
+        dialog.showErrorBox('FLASHDROID backend stopped', `The local backend exited with code ${code}. Restart the app; if it repeats, run "node server/index.js" in the app folder to see the error.`);
+      }
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  server.stdout.on('data', (d) => process.stdout.write(`[backend] ${d}`));
-  server.stderr.on('data', (d) => process.stderr.write(`[backend] ${d}`));
-  server.on('exit', (code) => {
-    if (code !== 0 && win && !win.isDestroyed()) {
-      dialog.showErrorBox('FLASHDROID backend stopped', `The local backend exited with code ${code}. Restart the app; if it repeats, run "node server/index.js" in the app folder to see the error.`);
-    }
   });
   const ok = await waitForHealth(baseUrl);
   if (!ok) throw new Error('the backend did not answer on ' + baseUrl);

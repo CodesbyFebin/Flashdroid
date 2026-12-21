@@ -10,11 +10,12 @@
   "scripts": {
     "start": "node server/index.js",
     "build": "node scripts/build-web.mjs && cd web-app && npm run build",
-  "build:legacy": "node scripts/build-web.mjs",
-  "build:ui": "cd web-app && npm run build",
+    "build:legacy": "node scripts/build-web.mjs",
+    "build:ui": "cd web-app && npm run build",
     "test": "node tests/units.mjs && node tests/e2e.mjs",
     "test:ui": "node tests/ui-flash.mjs && node tests/ui-package.mjs && node tests/ui-smoke.mjs",
-    "check": "node --check server/index.js && node scripts/build-web.mjs"
+    "check": "node --check server/index.js && node scripts/build-web.mjs",
+    "test:desktop": "node tests/desktop-shell.mjs"
   },
   "dependencies": {}
 }
