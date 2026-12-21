@@ -17,12 +17,15 @@ async function startServer() {
   server = startBackend({
     appDir: dir,
     port,
-    execPath: process.execPath,          /* Electron's own Node, via ELECTRON_RUN_AS_NODE */
+    execPath: process.execPath /* Electron's own Node, via ELECTRON_RUN_AS_NODE */,
     onStdout: (d) => process.stdout.write(`[backend] ${d}`),
     onStderr: (d) => process.stderr.write(`[backend] ${d}`),
     onExit: (code) => {
       if (code !== 0 && win && !win.isDestroyed()) {
-        dialog.showErrorBox('FLASHDROID backend stopped', `The local backend exited with code ${code}. Restart the app; if it repeats, run "node server/index.js" in the app folder to see the error.`);
+        dialog.showErrorBox(
+          'FLASHDROID backend stopped',
+          `The local backend exited with code ${code}. Restart the app; if it repeats, run "node server/index.js" in the app folder to see the error.`,
+        );
       }
     },
   });
@@ -52,32 +55,48 @@ function createWindow() {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => {
+    win = null;
+  });
 }
 
 function buildMenu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {
-      label: 'FLASHDROID',
-      submenu: [
-        { label: 'Open in browser', click: () => baseUrl && shell.openExternal(baseUrl) },
-        { label: 'Reload UI', click: () => win && win.reload() },
-        { type: 'separator' },
-        { role: 'quit' },
-      ],
-    },
-    {
-      label: 'View',
-      submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { role: 'toggleDevTools' }],
-    },
-    {
-      label: 'Help',
-      submenu: [
-        { label: 'Flashdroid on GitHub', click: () => shell.openExternal('https://github.com/CodesbyFebin/Flashdroid') },
-        { label: 'Releases & downloads', click: () => shell.openExternal('https://github.com/CodesbyFebin/Flashdroid/releases') },
-      ],
-    },
-  ]));
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'FLASHDROID',
+        submenu: [
+          { label: 'Open in browser', click: () => baseUrl && shell.openExternal(baseUrl) },
+          { label: 'Reload UI', click: () => win && win.reload() },
+          { type: 'separator' },
+          { role: 'quit' },
+        ],
+      },
+      {
+        label: 'View',
+        submenu: [
+          { role: 'zoomIn' },
+          { role: 'zoomOut' },
+          { role: 'resetZoom' },
+          { type: 'separator' },
+          { role: 'toggleDevTools' },
+        ],
+      },
+      {
+        label: 'Help',
+        submenu: [
+          {
+            label: 'Flashdroid on GitHub',
+            click: () => shell.openExternal('https://github.com/CodesbyFebin/Flashdroid'),
+          },
+          {
+            label: 'Releases & downloads',
+            click: () => shell.openExternal('https://github.com/CodesbyFebin/Flashdroid/releases'),
+          },
+        ],
+      },
+    ]),
+  );
 }
 
 app.whenReady().then(async () => {
@@ -89,11 +108,21 @@ app.whenReady().then(async () => {
     dialog.showErrorBox('FLASHDROID could not start', String(e && e.message ? e.message : e));
     app.quit();
   }
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0 && baseUrl) createWindow(); });
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0 && baseUrl) createWindow();
+  });
 });
 
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
 
 app.on('before-quit', () => {
-  if (server && !server.killed) { try { server.kill(); } catch { /* already gone */ } }
+  if (server && !server.killed) {
+    try {
+      server.kill();
+    } catch {
+      /* already gone */
+    }
+  }
 });

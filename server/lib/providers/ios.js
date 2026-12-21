@@ -20,8 +20,11 @@ async function infoFor(udid, signal) {
     return r.code === 0 ? r.stdout.trim() : '';
   };
   const [productType, version, name, serial, battery, model] = await Promise.all([
-    get('', 'ProductType'), get('', 'ProductVersion'), get('', 'DeviceName'),
-    get('', 'SerialNumber'), get('com.apple.mobile.battery', 'BatteryCurrentCapacity'),
+    get('', 'ProductType'),
+    get('', 'ProductVersion'),
+    get('', 'DeviceName'),
+    get('', 'SerialNumber'),
+    get('com.apple.mobile.battery', 'BatteryCurrentCapacity'),
     get('', 'HardwareModel'),
   ]);
   return { productType, ios: version, name, serial, model, battery: battery ? Number(battery) : null };
@@ -48,10 +51,26 @@ async function list({ detail = false, signal } = {}) {
   const devices = [];
   if (tools.toolInfo('idevice_id').available) {
     const r = await tools.run(tools.require('idevice_id'), ['-l'], { timeoutMs: 6000, signal });
-    for (const udid of r.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)) {
-      const base = { id: 'ios:' + udid, platform: 'ios', transport: 'normal', udid, state: 'normal', codename: '', model: '', battery: null };
+    for (const udid of r.stdout
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)) {
+      const base = {
+        id: 'ios:' + udid,
+        platform: 'ios',
+        transport: 'normal',
+        udid,
+        state: 'normal',
+        codename: '',
+        model: '',
+        battery: null,
+      };
       if (detail) {
-        try { Object.assign(base, await infoFor(udid, signal)); } catch (e) { base.detailError = e.message; }
+        try {
+          Object.assign(base, await infoFor(udid, signal));
+        } catch (e) {
+          base.detailError = e.message;
+        }
       }
       devices.push(base);
     }
@@ -61,9 +80,16 @@ async function list({ detail = false, signal } = {}) {
     const mode = /dfu/i.test(rec.mode) ? 'dfu' : 'recovery';
     devices.push({
       id: 'ios:' + (rec.ecid || 'recovery'),
-      platform: 'ios', transport: mode, state: mode,
-      udid: '', ecid: rec.ecid, codename: rec.product || '', model: rec.model || rec.product || '',
-      cpid: rec.cpid, bdid: rec.bdid, battery: null,
+      platform: 'ios',
+      transport: mode,
+      state: mode,
+      udid: '',
+      ecid: rec.ecid,
+      codename: rec.product || '',
+      model: rec.model || rec.product || '',
+      cpid: rec.cpid,
+      bdid: rec.bdid,
+      battery: null,
     });
   }
   cache = { at: Date.now(), devices };
@@ -77,16 +103,20 @@ async function detail(id, signal) {
 
 /* ---------------- runners ---------------- */
 async function runRestore(job, ctx, file) {
-  const { udid, ipsw, latest } = job.params;
+  const { udid, latest } = job.params;
   const args = [];
   if (udid) args.push('-u', udid);
   if (latest || !file) args.push('-l');
   else args.push(file.path);
 
   ctx.log('SYS', 'idevicerestore ' + args.join(' '));
-  ctx.log('INFO', 'The device must be in Recovery or DFU mode. Apple TSS must still be signing the target build — otherwise the restore is refused by Apple, not by this tool.');
+  ctx.log(
+    'INFO',
+    'The device must be in Recovery or DFU mode. Apple TSS must still be signing the target build — otherwise the restore is refused by Apple, not by this tool.',
+  );
   const r = await tools.run(tools.require('idevicerestore'), args, {
-    timeoutMs: 2 * 60 * 60 * 1000, signal: ctx.signal,
+    timeoutMs: 2 * 60 * 60 * 1000,
+    signal: ctx.signal,
     onSpawn: (child) => ctx.register(child),
     onLine: (lvl, line) => {
       ctx.log(lvl === 'err' ? 'ERR' : 'OUT', line);
@@ -96,13 +126,19 @@ async function runRestore(job, ctx, file) {
       if (/not signed|TSS|SHSH/i.test(line)) ctx.log('WARN', 'signing response from Apple: ' + line);
     },
   });
-  if (r.code !== 0) throw new Error(`idevicerestore failed (exit ${r.code}) — see the log; the usual causes are an unsigned build, a device not in recovery/DFU, or a USB/permissions problem`);
+  if (r.code !== 0)
+    throw new Error(
+      `idevicerestore failed (exit ${r.code}) — see the log; the usual causes are an unsigned build, a device not in recovery/DFU, or a USB/permissions problem`,
+    );
   return { restored: true, ipsw: file ? file.name : 'latest signed', sha256: file ? file.sha256 : null, ms: r.ms };
 }
 
 async function runEnterRecovery(job, ctx) {
   const { udid } = job.params;
-  const r = await tools.run(tools.require('ideviceenterrecovery'), ['-u', udid], { timeoutMs: 20000, signal: ctx.signal });
+  const r = await tools.run(tools.require('ideviceenterrecovery'), ['-u', udid], {
+    timeoutMs: 20000,
+    signal: ctx.signal,
+  });
   if (r.code !== 0) throw new Error(`ideviceenterrecovery failed: ${r.stderr.trim() || 'exit ' + r.code}`);
   ctx.log('OKAY', 'device rebooting into recovery mode');
   return { mode: 'recovery' };
@@ -116,14 +152,20 @@ async function runExitRecovery(job, ctx) {
 
 async function runDiagnostics(job, ctx) {
   const { udid, action = 'restart' } = job.params;
-  const r = await tools.run(tools.require('idevicediagnostics'), ['-u', udid, action], { timeoutMs: 30000, signal: ctx.signal });
+  const r = await tools.run(tools.require('idevicediagnostics'), ['-u', udid, action], {
+    timeoutMs: 30000,
+    signal: ctx.signal,
+  });
   if (r.code !== 0) throw new Error(`idevicediagnostics ${action} failed: ${r.stderr.trim() || 'exit ' + r.code}`);
   return { action };
 }
 
 async function runPair(job, ctx) {
   const { udid } = job.params;
-  const r = await tools.run(tools.require('idevicepair'), ['-u', udid, 'pair'], { timeoutMs: 30000, signal: ctx.signal });
+  const r = await tools.run(tools.require('idevicepair'), ['-u', udid, 'pair'], {
+    timeoutMs: 30000,
+    signal: ctx.signal,
+  });
   const out = (r.stdout + r.stderr).trim();
   if (r.code !== 0 || /ERROR/i.test(out)) throw new Error(`pairing failed: ${out} — unlock the device and tap "Trust"`);
   ctx.log('OKAY', out);
@@ -132,17 +174,36 @@ async function runPair(job, ctx) {
 
 async function runShshSave(job, ctx) {
   const { product, ios, ecid } = job.params;
-  if (!product || !ios || !ecid) throw new Error('product (e.g. iPhone10,3), iOS version and ECID are required — connect the device in recovery/DFU so irecovery can report them');
+  if (!product || !ios || !ecid)
+    throw new Error(
+      'product (e.g. iPhone10,3), iOS version and ECID are required — connect the device in recovery/DFU so irecovery can report them',
+    );
   if (!tools.toolInfo('tsschecker').available) {
-    throw new Error('tsschecker is not installed — build it from https://github.com/tihmstar/tsschecker (or brew install tsschecker)');
+    throw new Error(
+      'tsschecker is not installed — build it from https://github.com/tihmstar/tsschecker (or brew install tsschecker)',
+    );
   }
   const dir = path.join(store.DATA, 'blobs', String(product).replace(/[^\w-]/g, '_'));
   fs.mkdirSync(dir, { recursive: true });
-  const r = await tools.run(tools.require('tsschecker'), ['-d', String(product), '-i', String(ios), '-e', String(ecid), '-s', '-o', dir], {
-    timeoutMs: 10 * 60 * 1000, signal: ctx.signal, onSpawn: (c) => ctx.register(c),
-    onLine: (lvl, line) => { ctx.log(lvl === 'err' ? 'OUT' : 'OUT', line); if (/saved|Saving/i.test(line)) ctx.progress(80, 'saving blobs'); },
-  });
-  if (r.code !== 0) throw new Error('tsschecker failed: ' + (r.stderr || r.stdout).trim().slice(0, 400) + ' — Apple may have stopped signing that build');
+  const r = await tools.run(
+    tools.require('tsschecker'),
+    ['-d', String(product), '-i', String(ios), '-e', String(ecid), '-s', '-o', dir],
+    {
+      timeoutMs: 10 * 60 * 1000,
+      signal: ctx.signal,
+      onSpawn: (c) => ctx.register(c),
+      onLine: (lvl, line) => {
+        ctx.log(lvl === 'err' ? 'OUT' : 'OUT', line);
+        if (/saved|Saving/i.test(line)) ctx.progress(80, 'saving blobs');
+      },
+    },
+  );
+  if (r.code !== 0)
+    throw new Error(
+      'tsschecker failed: ' +
+        (r.stderr || r.stdout).trim().slice(0, 400) +
+        ' — Apple may have stopped signing that build',
+    );
   const files = fs.readdirSync(dir);
   ctx.log('OKAY', `${files.length} blob file(s) in ${dir}`);
   return { dir, files };
@@ -150,13 +211,17 @@ async function runShshSave(job, ctx) {
 
 async function runActivate(job, ctx) {
   const { udid } = job.params;
-  const r = await tools.run(tools.require('ideviceactivation'), ['-u', udid, 'activate'], { timeoutMs: 60000, signal: ctx.signal });
+  const r = await tools.run(tools.require('ideviceactivation'), ['-u', udid, 'activate'], {
+    timeoutMs: 60000,
+    signal: ctx.signal,
+  });
   if (r.code !== 0) throw new Error(`activation failed: ${r.stderr.trim() || 'exit ' + r.code}`);
   return { activated: true };
 }
 
 module.exports = {
-  list, detail,
+  list,
+  detail,
   runners: {
     'ios.restore': runRestore,
     'ios.enter-recovery': runEnterRecovery,

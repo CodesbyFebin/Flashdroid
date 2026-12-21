@@ -1,8 +1,29 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Apple, Archive, Cable, Calculator, EyeOff, HeartPulse, KeyRound, Layers, LayoutDashboard, Library, LifeBuoy,
-  ListOrdered, Receipt, ScrollText, Search, Settings as Cog, ShieldAlert, ShieldCheck, Smartphone,
-  Stethoscope, Terminal, Unlock, Wrench, Zap,
+  Apple,
+  Archive,
+  Cable,
+  Calculator,
+  EyeOff,
+  HeartPulse,
+  KeyRound,
+  Layers,
+  LayoutDashboard,
+  Library,
+  LifeBuoy,
+  ListOrdered,
+  Receipt,
+  ScrollText,
+  Search,
+  Settings as Cog,
+  ShieldAlert,
+  ShieldCheck,
+  Smartphone,
+  Stethoscope,
+  Terminal,
+  Unlock,
+  Wrench,
+  Zap,
 } from 'lucide-react';
 import { AppProvider, useApp } from './lib/app';
 import { ConfirmWord, Logo, Rain, Toasts } from './components/ui';
@@ -59,7 +80,10 @@ const Shell: React.FC = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchRef.current?.focus(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
       if (e.key === 'Escape') searchRef.current?.blur();
       if (e.altKey && /^[1-9]$/.test(e.key)) {
         const item = NAV[Number(e.key) - 1];
@@ -78,31 +102,56 @@ const Shell: React.FC = () => {
 
   const body = useMemo(() => {
     switch (section) {
-      case 'dashboard': return <Dashboard go={go} />;
-      case 'roms': return <Roms />;
-      case 'fastboot': return <Fastboot />;
-      case 'adb': return <Adb />;
-      case 'tools': return <Tools />;
-      case 'toolbox': return <ToolboxSection />;
-      case 'safety': return <Safety />;
-      case 'settings': return <Settings rain={rain} setRain={setRain} />;
-      case 'queue': return <Queue />;
-      case 'partitions': return <Partitions />;
-      case 'root': return <Root />;
-      case 'recovery': return <Recovery />;
-      case 'recoveryplus': return <RecoveryPlusSection />;
-      case 'jailbreak': return <JailbreakSection />;
-      case 'privacy': return <PrivacySection />;
-      case 'diagnostics': return <DiagnosticsSection />;
-      case 'odin': return <Odin />;
-      case 'rescue': return <Rescue />;
-      case 'backup': return <Backup />;
-      case 'receipts': return <Receipts />;
-      case 'devices': return <DevicesDb />;
-      case 'drivers': return <Drivers />;
-      case 'ios': return <Ios />;
-      case 'logs': return <Logs />;
-      default: return <Dashboard go={go} />;
+      case 'dashboard':
+        return <Dashboard go={go} />;
+      case 'roms':
+        return <Roms />;
+      case 'fastboot':
+        return <Fastboot />;
+      case 'adb':
+        return <Adb />;
+      case 'tools':
+        return <Tools />;
+      case 'toolbox':
+        return <ToolboxSection />;
+      case 'safety':
+        return <Safety />;
+      case 'settings':
+        return <Settings rain={rain} setRain={setRain} />;
+      case 'queue':
+        return <Queue />;
+      case 'partitions':
+        return <Partitions />;
+      case 'root':
+        return <Root />;
+      case 'recovery':
+        return <Recovery />;
+      case 'recoveryplus':
+        return <RecoveryPlusSection />;
+      case 'jailbreak':
+        return <JailbreakSection />;
+      case 'privacy':
+        return <PrivacySection />;
+      case 'diagnostics':
+        return <DiagnosticsSection />;
+      case 'odin':
+        return <Odin />;
+      case 'rescue':
+        return <Rescue />;
+      case 'backup':
+        return <Backup />;
+      case 'receipts':
+        return <Receipts />;
+      case 'devices':
+        return <DevicesDb />;
+      case 'drivers':
+        return <Drivers />;
+      case 'ios':
+        return <Ios />;
+      case 'logs':
+        return <Logs />;
+      default:
+        return <Dashboard go={go} />;
     }
   }, [section, rain]);
 
@@ -116,18 +165,30 @@ const Shell: React.FC = () => {
             <Logo size={26} className="text-neon drop-shadow-[0_0_8px_rgba(45,255,143,.6)]" />
             <div>
               <div className="text-[15px] font-extrabold leading-none tracking-[0.1em] text-white">FLASHDROID</div>
-              <div className="mt-0.5 hidden text-[7.5px] uppercase tracking-[0.2em] text-muted sm:block">Android modern UI flashing tool</div>
+              <div className="mt-0.5 hidden text-[7.5px] uppercase tracking-[0.2em] text-muted sm:block">
+                Android modern UI flashing tool
+              </div>
             </div>
-            <span className="ml-1 hidden rounded bg-bright px-1.5 py-[3px] font-term text-[8.5px] font-bold uppercase tracking-[0.08em] text-[#03170a] sm:inline">New version V{health?.version || '4.0.0'}</span>
-            <span className="hidden rounded border border-[rgba(45,255,143,.45)] bg-[rgba(45,255,143,.08)] px-1.5 py-[3px] font-term text-[8.5px] uppercase tracking-[0.08em] text-neon md:inline">Matrix edition</span>
+            <span className="ml-1 hidden rounded bg-bright px-1.5 py-[3px] font-term text-[8.5px] font-bold uppercase tracking-[0.08em] text-[#03170a] sm:inline">
+              New version V{health?.version || '4.0.0'}
+            </span>
+            <span className="hidden rounded border border-[rgba(45,255,143,.45)] bg-[rgba(45,255,143,.08)] px-1.5 py-[3px] font-term text-[8.5px] uppercase tracking-[0.08em] text-neon md:inline">
+              Matrix edition
+            </span>
           </div>
           <nav className="ml-2 hidden flex-1 items-center gap-0.5 lg:flex">
             {TOP.map((id) => {
               const item = NAV.find((n) => n.id === id)!;
               return (
-                <button key={id} onClick={() => go(id)} className={`relative rounded-md px-2.5 py-1.5 text-[11.5px] ${section === id ? 'text-white' : 'text-muted hover:text-[#e8fff1]'}`}>
+                <button
+                  key={id}
+                  onClick={() => go(id)}
+                  className={`relative rounded-md px-2.5 py-1.5 text-[11.5px] ${section === id ? 'text-white' : 'text-muted hover:text-[#e8fff1]'}`}
+                >
                   {item.label}
-                  {section === id && <span className="absolute inset-x-2.5 bottom-0.5 h-[2px] rounded bg-bright shadow-[0_0_8px_rgba(0,255,65,.8)]" />}
+                  {section === id && (
+                    <span className="absolute inset-x-2.5 bottom-0.5 h-[2px] rounded bg-bright shadow-[0_0_8px_rgba(0,255,65,.8)]" />
+                  )}
                 </button>
               );
             })}
@@ -135,24 +196,52 @@ const Shell: React.FC = () => {
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <label className="hidden items-center gap-1.5 rounded-lg border border-[rgba(45,255,143,.22)] bg-white/[.03] px-2 py-1.5 text-muted md:flex">
               <Search size={12} />
-              <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => {
-                if (e.key === 'Enter' && q.trim()) {
-                  const hit = NAV.find((n) => n.label.toLowerCase().includes(q.toLowerCase()));
-                  if (hit) { go(hit.id); setQ(''); }
-                }
-              }} placeholder="Search ROMs, devices, logs…" className="w-[180px] bg-transparent text-[11px] text-[#e8fff1] outline-none placeholder:text-faint" />
-              <kbd className="rounded border border-[rgba(45,255,143,.2)] px-1 font-term text-[9px] text-faint">Ctrl K</kbd>
+              <input
+                ref={searchRef}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && q.trim()) {
+                    const hit = NAV.find((n) => n.label.toLowerCase().includes(q.toLowerCase()));
+                    if (hit) {
+                      go(hit.id);
+                      setQ('');
+                    }
+                  }
+                }}
+                placeholder="Search ROMs, devices, logs…"
+                className="w-[180px] bg-transparent text-[11px] text-[#e8fff1] outline-none placeholder:text-faint"
+              />
+              <kbd className="rounded border border-[rgba(45,255,143,.2)] px-1 font-term text-[9px] text-faint">
+                Ctrl K
+              </kbd>
             </label>
-            <span className={`rounded border px-1.5 py-[3px] font-term text-[8.5px] font-bold uppercase ${online ? (device ? 'border-[rgba(45,255,143,.45)] bg-[rgba(45,255,143,.08)] text-neon' : 'border-[rgba(255,176,46,.45)] bg-[rgba(255,176,46,.08)] text-amber') : 'border-[rgba(255,84,112,.45)] bg-[rgba(255,84,112,.08)] text-danger'}`}>
-              {online ? (device ? `${device.platform.toUpperCase()} · ${device.transport}` : 'BACKEND · NO DEVICE') : 'BACKEND OFFLINE'}
+            <span
+              className={`rounded border px-1.5 py-[3px] font-term text-[8.5px] font-bold uppercase ${online ? (device ? 'border-[rgba(45,255,143,.45)] bg-[rgba(45,255,143,.08)] text-neon' : 'border-[rgba(255,176,46,.45)] bg-[rgba(255,176,46,.08)] text-amber') : 'border-[rgba(255,84,112,.45)] bg-[rgba(255,84,112,.08)] text-danger'}`}
+            >
+              {online
+                ? device
+                  ? `${device.platform.toUpperCase()} · ${device.transport}`
+                  : 'BACKEND · NO DEVICE'
+                : 'BACKEND OFFLINE'}
             </span>
-            <div className="hidden gap-1.5 md:flex"><span className="h-3 w-3 rounded-full border border-[rgba(255,84,112,.7)] bg-[rgba(255,84,112,.55)]" /><span className="h-3 w-3 rounded-full border border-[rgba(45,255,143,.2)]" /><span className="h-3 w-3 rounded-full border border-[rgba(45,255,143,.2)]" /></div>
+            <div className="hidden gap-1.5 md:flex">
+              <span className="h-3 w-3 rounded-full border border-[rgba(255,84,112,.7)] bg-[rgba(255,84,112,.55)]" />
+              <span className="h-3 w-3 rounded-full border border-[rgba(45,255,143,.2)]" />
+              <span className="h-3 w-3 rounded-full border border-[rgba(45,255,143,.2)]" />
+            </div>
           </div>
         </header>
 
         {/* mode strip */}
-        <div className={`shrink-0 border-b border-[rgba(45,255,143,.18)] px-3 py-1 text-center font-term text-[8.5px] uppercase tracking-[0.16em] ${device ? 'bg-[rgba(45,255,143,.06)] text-neon' : 'bg-[rgba(255,176,46,.06)] text-amber'}`}>
-          {device ? `Real device connected (local backend) — actions affect real hardware` : online ? 'No device connected — the backend is running, simulation is not' : 'Backend offline — start it with node server/index.js'}
+        <div
+          className={`shrink-0 border-b border-[rgba(45,255,143,.18)] px-3 py-1 text-center font-term text-[8.5px] uppercase tracking-[0.16em] ${device ? 'bg-[rgba(45,255,143,.06)] text-neon' : 'bg-[rgba(255,176,46,.06)] text-amber'}`}
+        >
+          {device
+            ? `Real device connected (local backend) — actions affect real hardware`
+            : online
+              ? 'No device connected — the backend is running, simulation is not'
+              : 'Backend offline — start it with node server/index.js'}
         </div>
 
         <div className="flex min-h-0 flex-1">
@@ -161,7 +250,13 @@ const Shell: React.FC = () => {
             {NAV.map((n) => {
               const Icon = n.icon;
               return (
-                <button key={n.id} data-nav={n.id} onClick={() => go(n.id)} className={`flex items-center gap-2.5 rounded-md border-l-2 px-2 py-1.5 text-left text-[11.5px] ${section === n.id ? 'border-bright bg-[rgba(45,255,143,.10)] text-neon' : 'border-transparent text-muted hover:bg-[rgba(45,255,143,.05)] hover:text-[#e8fff1]'}`} title={n.label}>
+                <button
+                  key={n.id}
+                  data-nav={n.id}
+                  onClick={() => go(n.id)}
+                  className={`flex items-center gap-2.5 rounded-md border-l-2 px-2 py-1.5 text-left text-[11.5px] ${section === n.id ? 'border-bright bg-[rgba(45,255,143,.10)] text-neon' : 'border-transparent text-muted hover:bg-[rgba(45,255,143,.05)] hover:text-[#e8fff1]'}`}
+                  title={n.label}
+                >
                   <Icon size={15} className="shrink-0" />
                   <span className="hidden truncate xl:inline">{n.label}</span>
                 </button>
@@ -169,13 +264,20 @@ const Shell: React.FC = () => {
             })}
             <div className="mt-auto hidden border-t border-[rgba(45,255,143,.18)] pt-2 xl:block">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[rgba(45,255,143,.4)] bg-[rgba(45,255,143,.12)] text-neon"><ShieldCheck size={12} /></span>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[rgba(45,255,143,.4)] bg-[rgba(45,255,143,.12)] text-neon">
+                  <ShieldCheck size={12} />
+                </span>
                 <div className="min-w-0">
                   <div className="truncate text-[10.5px] font-semibold text-[#e8fff1]">Local operator</div>
-                  <div className="text-[8.5px] uppercase tracking-[0.08em] text-muted">{online ? 'pro session' : 'offline'}</div>
+                  <div className="text-[8.5px] uppercase tracking-[0.08em] text-muted">
+                    {online ? 'pro session' : 'offline'}
+                  </div>
                 </div>
               </div>
-              <div className="mt-1.5 flex items-center gap-1.5 font-term text-[8.5px] tracking-[0.1em] text-neon"><span className={`h-1.5 w-1.5 rounded-full ${online ? 'bg-bright' : 'bg-danger'}`} />{online ? 'SYSTEM ONLINE' : 'BACKEND OFFLINE'}</div>
+              <div className="mt-1.5 flex items-center gap-1.5 font-term text-[8.5px] tracking-[0.1em] text-neon">
+                <span className={`h-1.5 w-1.5 rounded-full ${online ? 'bg-bright' : 'bg-danger'}`} />
+                {online ? 'SYSTEM ONLINE' : 'BACKEND OFFLINE'}
+              </div>
               <div className="font-term text-[8.5px] text-faint">v{health?.version || '4.0.0'}-stable</div>
             </div>
           </nav>
@@ -190,20 +292,43 @@ const Shell: React.FC = () => {
           <div className="flex min-w-0 items-center gap-1.5 truncate">
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${device ? 'bg-bright' : 'bg-faint'}`} />
             <b className="text-neon">Ready</b>
-            {device ? <> · {device.codename || device.productType || device.model || 'device'} · {transport} · USB{serial ? ` · ADB: ${serial.slice(-6)}` : ''}</> : ' · no device'}
+            {device ? (
+              <>
+                {' '}
+                · {device.codename || device.productType || device.model || 'device'} · {transport} · USB
+                {serial ? ` · ADB: ${serial.slice(-6)}` : ''}
+              </>
+            ) : (
+              ' · no device'
+            )}
           </div>
           <div className="hidden shrink-0 items-center gap-1.5 md:flex">
-            Matrix rain engine: <b className={rain ? 'text-neon' : 'text-faint'}>{rain ? 'ACTIVE' : 'PAUSED'}</b> · katakana.exe · gates {gates.length ? `${passed}/${gates.length}` : 'idle'}
+            Matrix rain engine: <b className={rain ? 'text-neon' : 'text-faint'}>{rain ? 'ACTIVE' : 'PAUSED'}</b> ·
+            katakana.exe · gates {gates.length ? `${passed}/${gates.length}` : 'idle'}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <button onClick={refresh} className="underline decoration-dotted">refresh</button>
+            <button onClick={refresh} className="underline decoration-dotted">
+              refresh
+            </button>
             <span>{clock}</span>
             <span>v{health?.version || '4.0.0'}</span>
           </div>
         </footer>
       </div>
 
-      {confirm && <ConfirmWord title={confirm.title} word={confirm.word} warning={confirm.warning} steps={confirm.steps} dataLoss={confirm.dataLoss} rollback={confirm.rollback} onDone={(ok) => { confirm.resolve(ok); }} />}
+      {confirm && (
+        <ConfirmWord
+          title={confirm.title}
+          word={confirm.word}
+          warning={confirm.warning}
+          steps={confirm.steps}
+          dataLoss={confirm.dataLoss}
+          rollback={confirm.rollback}
+          onDone={(ok) => {
+            confirm.resolve(ok);
+          }}
+        />
+      )}
       <Toasts toasts={toasts} />
     </div>
   );

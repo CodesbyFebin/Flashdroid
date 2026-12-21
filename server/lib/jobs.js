@@ -4,13 +4,15 @@
 const crypto = require('node:crypto');
 const store = require('./store');
 
-const jobs = new Map();          // id -> job (live)
-const controllers = new Map();   // id -> AbortController
+const jobs = new Map(); // id -> job (live)
+const controllers = new Map(); // id -> AbortController
 let queueTail = Promise.resolve(); // serialise destructive work
 let hubRef = null;
 let receiptsEnabled = true;
 
-function bindHub(hub) { hubRef = hub; }
+function bindHub(hub) {
+  hubRef = hub;
+}
 
 function emit(type, data) {
   if (hubRef) hubRef.emit(type, data);
@@ -18,11 +20,33 @@ function emit(type, data) {
 
 function publicJob(job) {
   return {
-    id: job.id, kind: job.kind, title: job.title, status: job.status,
-    progress: job.progress, phase: job.phase, createdAt: job.createdAt,
-    startedAt: job.startedAt, endedAt: job.endedAt,
-    device: job.device ? { id: job.device.id, platform: job.device.platform, transport: job.device.transport, name: job.device.codename || job.device.productType || job.device.model || job.device.serial || job.device.udid || job.device.port } : null,
-    params: job.params, steps: job.steps.slice(-400), result: job.result || null, error: job.error || null,
+    id: job.id,
+    kind: job.kind,
+    title: job.title,
+    status: job.status,
+    progress: job.progress,
+    phase: job.phase,
+    createdAt: job.createdAt,
+    startedAt: job.startedAt,
+    endedAt: job.endedAt,
+    device: job.device
+      ? {
+          id: job.device.id,
+          platform: job.device.platform,
+          transport: job.device.transport,
+          name:
+            job.device.codename ||
+            job.device.productType ||
+            job.device.model ||
+            job.device.serial ||
+            job.device.udid ||
+            job.device.port,
+        }
+      : null,
+    params: job.params,
+    steps: job.steps.slice(-400),
+    result: job.result || null,
+    error: job.error || null,
     receipt: job.receipt || null,
     cancellable: job.status === 'running' || job.status === 'queued',
   };
@@ -31,10 +55,20 @@ function publicJob(job) {
 function create(kind, title, { params = {}, device = null, planId = null } = {}) {
   const job = {
     id: crypto.randomBytes(8).toString('hex'),
-    kind, title, params, device, planId,
-    status: 'queued', progress: 0, phase: 'queued',
-    createdAt: new Date().toISOString(), startedAt: null, endedAt: null,
-    steps: [], result: null, error: null,
+    kind,
+    title,
+    params,
+    device,
+    planId,
+    status: 'queued',
+    progress: 0,
+    phase: 'queued',
+    createdAt: new Date().toISOString(),
+    startedAt: null,
+    endedAt: null,
+    steps: [],
+    result: null,
+    error: null,
   };
   jobs.set(job.id, job);
   store.saveJob(job);
@@ -48,7 +82,11 @@ function ctxFor(job) {
   let lastSave = 0;
   const touch = (force) => {
     const now = Date.now();
-    if (force || now - lastSave > 400) { lastSave = now; store.saveJob(job); emit('job', publicJob(job)); }
+    if (force || now - lastSave > 400) {
+      lastSave = now;
+      store.saveJob(job);
+      emit('job', publicJob(job));
+    }
   };
   return {
     signal: controller.signal,
@@ -63,7 +101,17 @@ function ctxFor(job) {
       touch(false);
     },
     register(child) {
-      controller.signal.addEventListener('abort', () => { try { child.kill('SIGKILL'); } catch { /* already gone */ } }, { once: true });
+      controller.signal.addEventListener(
+        'abort',
+        () => {
+          try {
+            child.kill('SIGKILL');
+          } catch {
+            /* already gone */
+          }
+        },
+        { once: true },
+      );
     },
     touch,
   };
@@ -101,10 +149,27 @@ function start(job, runner) {
     if (receiptsEnabled) {
       try {
         const receipt = store.appendReceipt({
-          kind: job.kind, title: job.title,
-          device: job.device ? { platform: job.device.platform, transport: job.device.transport, name: job.device.codename || job.device.productType || job.device.model || job.device.serial || job.device.udid || job.device.port, serial: job.device.serial || job.device.udid || null } : null,
-          params: job.params, planId: job.planId,
-          status: job.status, result: job.result, error: job.error,
+          kind: job.kind,
+          title: job.title,
+          device: job.device
+            ? {
+                platform: job.device.platform,
+                transport: job.device.transport,
+                name:
+                  job.device.codename ||
+                  job.device.productType ||
+                  job.device.model ||
+                  job.device.serial ||
+                  job.device.udid ||
+                  job.device.port,
+                serial: job.device.serial || job.device.udid || null,
+              }
+            : null,
+          params: job.params,
+          planId: job.planId,
+          status: job.status,
+          result: job.result,
+          error: job.error,
           logTail: job.steps.slice(-12).map((s) => `${s.level} ${s.msg}`),
         });
         job.receipt = { seq: receipt.seq, hash: receipt.hash };
@@ -129,7 +194,10 @@ function get(id) {
 function list(limit = 30) {
   const live = [...jobs.values()].map(publicJob);
   const liveIds = new Set(live.map((j) => j.id));
-  const stored = store.listJobs(limit).filter((j) => !liveIds.has(j.id)).map(publicJob);
+  const stored = store
+    .listJobs(limit)
+    .filter((j) => !liveIds.has(j.id))
+    .map(publicJob);
   return [...live, ...stored].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, limit);
 }
 
@@ -148,4 +216,16 @@ function activeCount() {
   return [...jobs.values()].filter((j) => j.status === 'running' || j.status === 'queued').length;
 }
 
-module.exports = { bindHub, create, start, get, list, cancel, publicJob, activeCount, setReceipts: (v) => { receiptsEnabled = v; } };
+module.exports = {
+  bindHub,
+  create,
+  start,
+  get,
+  list,
+  cancel,
+  publicJob,
+  activeCount,
+  setReceipts: (v) => {
+    receiptsEnabled = v;
+  },
+};

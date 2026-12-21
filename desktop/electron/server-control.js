@@ -24,7 +24,9 @@ async function waitForHealth(baseUrl, { tries = 80, delay = 250, fetchImpl = glo
     try {
       const r = await fetchImpl(`${baseUrl}/api/health`);
       if (r.ok) return true;
-    } catch { /* not up yet */ }
+    } catch {
+      /* not up yet */
+    }
     await new Promise((r) => setTimeout(r, delay));
   }
   return false;

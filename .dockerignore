@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+web-app/node_modules
+desktop/electron/node_modules
+dist-desktop
+desktop/dist-native
+desktop/app
+data
+coverage
+docs
+tests/fakebin
+*.log

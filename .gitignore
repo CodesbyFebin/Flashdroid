@@ -2,8 +2,3 @@ data/
 node_modules/
 web/dist/.check.js
 web-app/node_modules/
-dist-desktop/*.zip
-dist-desktop/.stage/
-desktop/dist-native/
-desktop/app/
-desktop/electron/node_modules/

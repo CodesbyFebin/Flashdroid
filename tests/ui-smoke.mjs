@@ -16,7 +16,13 @@ fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
-  env: { ...process.env, PATH: path.join(ROOT, 'tests', 'fakebin') + path.delimiter + process.env.PATH, PORT: String(PORT), FLASHDROID_DATA: DATA, FAKE_STATE_DIR: path.join(DATA, 'fake') },
+  env: {
+    ...process.env,
+    PATH: path.join(ROOT, 'tests', 'fakebin') + path.delimiter + process.env.PATH,
+    PORT: String(PORT),
+    FLASHDROID_DATA: DATA,
+    FAKE_STATE_DIR: path.join(DATA, 'fake'),
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 server.stdout.on('data', () => {});
@@ -30,11 +36,21 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/409|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
+page.on('console', (m) => {
+  if (m.type() === 'error' && !/409|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text());
+});
 
 let pass = 0;
 const bad = [];
-const check = (n, c, d = '') => { if (c) { pass++; console.log('  ok   ' + n); } else { bad.push(n + ' ' + d); console.log('  FAIL ' + n + ' ' + d); } };
+const check = (n, c, d = '') => {
+  if (c) {
+    pass++;
+    console.log('  ok   ' + n);
+  } else {
+    bad.push(n + ' ' + d);
+    console.log('  FAIL ' + n + ' ' + d);
+  }
+};
 
 try {
   await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle2' });
@@ -59,7 +75,32 @@ try {
   check('backend state visible', shell.backend);
 
   /* every section mounts without throwing */
-  const sections = ['dashboard', 'roms', 'fastboot', 'adb', 'tools', 'toolbox', 'safety', 'settings', 'queue', 'partitions', 'root', 'recovery', 'recoveryplus', 'jailbreak', 'privacy', 'diagnostics', 'odin', 'rescue', 'backup', 'receipts', 'devices', 'drivers', 'ios', 'logs'];
+  const sections = [
+    'dashboard',
+    'roms',
+    'fastboot',
+    'adb',
+    'tools',
+    'toolbox',
+    'safety',
+    'settings',
+    'queue',
+    'partitions',
+    'root',
+    'recovery',
+    'recoveryplus',
+    'jailbreak',
+    'privacy',
+    'diagnostics',
+    'odin',
+    'rescue',
+    'backup',
+    'receipts',
+    'devices',
+    'drivers',
+    'ios',
+    'logs',
+  ];
   let mounted = 0;
   for (const s of sections) {
     await page.click(`[data-nav="${s}"]`);
@@ -77,7 +118,9 @@ try {
   await sleep(400);
   const chips = await page.$$('[data-testid="device-chip"]');
   check('device chips listed', chips.length >= 4, String(chips.length));
-  const fastbootChip = await page.evaluateHandle(() => [...document.querySelectorAll('[data-testid="device-chip"]')].find((b) => /fastboot/.test(b.textContent || '')));
+  const fastbootChip = await page.evaluateHandle(() =>
+    [...document.querySelectorAll('[data-testid="device-chip"]')].find((b) => /fastboot/.test(b.textContent || '')),
+  );
   await fastbootChip.asElement().click();
   await sleep(1800);
   const connected = await page.evaluate(() => ({
@@ -95,7 +138,9 @@ try {
   /* mobile width */
   await page.setViewport({ width: 390, height: 844 });
   await sleep(600);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   check('no horizontal overflow at 390px', overflow === 0, String(overflow));
   await page.screenshot({ path: path.join(OUT, 'ui-mobile.png') });
 
@@ -106,4 +151,7 @@ try {
 }
 
 console.log(`\n${pass} passed, ${bad.length} failed`);
-if (bad.length) { bad.forEach((b) => console.log(' - ' + b)); process.exit(1); }
+if (bad.length) {
+  bad.forEach((b) => console.log(' - ' + b));
+  process.exit(1);
+}

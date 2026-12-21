@@ -1,0 +1,41 @@
+# FLASHDROID, containerised, with USB passthrough.
+#
+#   docker compose up --build
+#   open http://127.0.0.1:8756
+#
+# The port is published on loopback only. Do not change that to 0.0.0.0 unless
+# you really mean to expose a phone-flashing service to your network.
+services:
+  flashdroid:
+    build: .
+    image: flashdroid:local
+    container_name: flashdroid
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8756:8756'
+    devices:
+      - '/dev/bus/usb:/dev/bus/usb' # adb / fastboot need this
+    volumes:
+      - flashdroid-data:/data # uploads, receipts, extracted images
+    environment:
+      PORT: '8756'
+      HOST: '0.0.0.0' # inside the container; published on loopback only
+      FLASHDROID_ALLOW_EDL: '0'
+      # FLASHDROID_TOKEN: "change-me"    # then send: authorization: Bearer <token>
+    # group_add:
+    #   - "plugdev"                      # on Linux: --group-add $(getent group plugdev | cut -d: -f3)
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8756/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  flashdroid-data:

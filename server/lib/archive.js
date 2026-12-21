@@ -11,7 +11,10 @@ function readZipEntries(buf) {
   /* Locate End Of Central Directory (may be followed by a comment). */
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65558); i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
   }
   if (eocd < 0) throw new Error('not a ZIP archive (no end-of-central-directory record)');
   const count = buf.readUInt16LE(eocd + 10);
@@ -64,8 +67,9 @@ function readTar(buf) {
     const prefix = block.toString('utf8', 345, 500).replace(/\0.*$/, '');
     const name = longName || (prefix ? prefix + '/' + rawName : rawName);
     const dataStart = off + 512;
-    if (type === 'L') { longName = buf.toString('utf8', dataStart, dataStart + size).replace(/\0.*$/, ''); }
-    else {
+    if (type === 'L') {
+      longName = buf.toString('utf8', dataStart, dataStart + size).replace(/\0.*$/, '');
+    } else {
       if (type === '0' || type === '\0' || type === '7') entries.push({ name, size, offset: dataStart, type });
       longName = null;
     }
@@ -86,7 +90,10 @@ function verifyTarMd5(buf) {
   const actual = crypto.createHash('md5').update(buf.subarray(0, bodyEnd)).digest('hex');
   return {
     ok: actual.toLowerCase() === m[1].toLowerCase(),
-    expected: m[1].toLowerCase(), actual, bodyEnd, fileName: m[2],
+    expected: m[1].toLowerCase(),
+    actual,
+    bodyEnd,
+    fileName: m[2],
   };
 }
 
@@ -107,7 +114,7 @@ function sparseInfo(buf) {
     const type = buf.readUInt16LE(off);
     const blocks = buf.readUInt32LE(off + 4);
     const totalSize = buf.readUInt32LE(off + 8);
-    chunks.push({ type: kinds[type] || ('0x' + type.toString(16)), blocks, totalSize });
+    chunks.push({ type: kinds[type] || '0x' + type.toString(16), blocks, totalSize });
     off += totalSize;
     if (totalSize === 0) break;
   }
@@ -127,12 +134,20 @@ function expandSparse(buf) {
     const blocks = buf.readUInt32LE(off + 4);
     const totalSize = buf.readUInt32LE(off + 8);
     const body = off + chunkHdrSz;
-    if (type === 0xcac1) { buf.copy(out, outOff, body, body + blocks * info.blockSize); outOff += blocks * info.blockSize; }
-    else if (type === 0xcac2) {
+    if (type === 0xcac1) {
+      buf.copy(out, outOff, body, body + blocks * info.blockSize);
+      outOff += blocks * info.blockSize;
+    } else if (type === 0xcac2) {
       const fill = buf.subarray(body, body + 4);
-      for (let b = 0; b < blocks; b++) { fill.copy(out, outOff); outOff += info.blockSize; }
-    } else if (type === 0xcac3) { outOff += blocks * info.blockSize; }
-    else if (type === 0xcac4) { /* CRC chunk: no image data */ }
+      for (let b = 0; b < blocks; b++) {
+        fill.copy(out, outOff);
+        outOff += info.blockSize;
+      }
+    } else if (type === 0xcac3) {
+      outOff += blocks * info.blockSize;
+    } else if (type === 0xcac4) {
+      /* CRC chunk: no image data */
+    }
     off += totalSize;
   }
   return { buf: out, info, expanded: true };
@@ -149,13 +164,17 @@ function readZipEntriesFromFile(filePath) {
     fs.readSync(fd, tail, 0, tailLen, size - tailLen);
     let eocd = -1;
     for (let i = tail.length - 22; i >= 0; i--) {
-      if (tail.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+      if (tail.readUInt32LE(i) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
     }
     if (eocd < 0) throw new Error('not a ZIP archive (no end-of-central-directory record)');
     const count = tail.readUInt16LE(eocd + 10);
     const cdSize = tail.readUInt32LE(eocd + 12);
     const cdOffset = tail.readUInt32LE(eocd + 16);
-    if (cdOffset + cdSize > size) throw new Error('ZIP central directory points past the end of the file (truncated download?)');
+    if (cdOffset + cdSize > size)
+      throw new Error('ZIP central directory points past the end of the file (truncated download?)');
     const cd = Buffer.alloc(cdSize);
     fs.readSync(fd, cd, 0, cdSize, cdOffset);
     const entries = [];
@@ -174,7 +193,9 @@ function readZipEntriesFromFile(filePath) {
       off += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
-  } finally { fs.closeSync(fd); }
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 function extractZipEntryFromFile(filePath, name) {
@@ -192,7 +213,9 @@ function extractZipEntryFromFile(filePath, name) {
     if (e.method === 0) return raw;
     if (e.method === 8) return zlib.inflateRawSync(raw);
     throw new Error(`unsupported ZIP compression method ${e.method} for ${name}`);
-  } finally { fs.closeSync(fd); }
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /* Stream one ZIP entry out to disk: a 3 GB payload.bin inside an OTA must not
@@ -210,7 +233,9 @@ async function extractZipEntryToFile(filePath, name, destPath) {
     if (lh.readUInt32LE(0) !== 0x04034b50) throw new Error('bad local file header for ' + name);
     start = e.localOff + 30 + lh.readUInt16LE(26) + lh.readUInt16LE(28);
     method = e.method;
-  } finally { fs.closeSync(fd); }
+  } finally {
+    fs.closeSync(fd);
+  }
   await new Promise((resolve, reject) => {
     const src = fs.createReadStream(filePath, { start, end: start + e.compressedSize - 1 });
     const out = fs.createWriteStream(destPath);
@@ -251,7 +276,9 @@ function readTarFromFile(filePath, endOffset) {
       off = dataStart + Math.ceil(size / 512) * 512;
     }
     return entries;
-  } finally { fs.closeSync(fd); }
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 async function verifyTarMd5FromFile(filePath) {
@@ -262,7 +289,9 @@ async function verifyTarMd5FromFile(filePath) {
     const len = Math.min(size, 200);
     tail = Buffer.alloc(len);
     fs.readSync(fd, tail, 0, len, size - len);
-  } finally { fs.closeSync(fd); }
+  } finally {
+    fs.closeSync(fd);
+  }
   const m = tail.toString('latin1').match(/([0-9a-fA-F]{32})\s+\*?(.+?)\s*$/);
   if (!m) return { ok: false, reason: 'no MD5 digest line at the end of the file (not a .tar.md5 package)' };
   const bodyEnd = fs.statSync(filePath).size - m[0].length;
@@ -274,8 +303,26 @@ async function verifyTarMd5FromFile(filePath) {
     s.on('error', reject);
   });
   const actual = hash.digest('hex');
-  return { ok: actual.toLowerCase() === m[1].toLowerCase(), expected: m[1].toLowerCase(), actual, bodyEnd, fileName: m[2] };
+  return {
+    ok: actual.toLowerCase() === m[1].toLowerCase(),
+    expected: m[1].toLowerCase(),
+    actual,
+    bodyEnd,
+    fileName: m[2],
+  };
 }
 
-module.exports = { readZipEntries, extractZipEntry, readTar, verifyTarMd5, sparseInfo, expandSparse, SPARSE_MAGIC,
-  readZipEntriesFromFile, extractZipEntryFromFile, extractZipEntryToFile, readTarFromFile, verifyTarMd5FromFile };
+module.exports = {
+  readZipEntries,
+  extractZipEntry,
+  readTar,
+  verifyTarMd5,
+  sparseInfo,
+  expandSparse,
+  SPARSE_MAGIC,
+  readZipEntriesFromFile,
+  extractZipEntryFromFile,
+  extractZipEntryToFile,
+  readTarFromFile,
+  verifyTarMd5FromFile,
+};

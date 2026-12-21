@@ -1,0 +1,8 @@
+# Default owner for everything in this repository.
+*                       @CodesbyFebin
+
+# Safety-critical paths: a change here needs the owner's review, not just a green CI.
+/server/lib/safety.js   @CodesbyFebin
+/server/lib/jobs.js     @CodesbyFebin
+/server/lib/store.js    @CodesbyFebin
+/.github/workflows/     @CodesbyFebin

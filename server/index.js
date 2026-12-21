@@ -14,8 +14,8 @@ const tools = require('./lib/tools');
 
 const PORT = Number(process.env.PORT || 8756);
 const HOST = process.env.HOST || '127.0.0.1';
-const DIST = path.join(__dirname, '..', 'web', 'dist');          /* legacy single-file build */
-const APP = path.join(__dirname, '..', 'web-app', 'dist');        /* React app (v3) */
+const DIST = path.join(__dirname, '..', 'web', 'dist'); /* legacy single-file build */
+const APP = path.join(__dirname, '..', 'web-app', 'dist'); /* React app (v3) */
 const TOKEN = process.env.FLASHDROID_TOKEN || '';
 const REQUIRE_HEADER = process.env.FLASHDROID_RELAX_CSRF !== '1';
 
@@ -32,7 +32,14 @@ router.get('/api/events', (req, res) => {
 });
 
 /* ---------- static UI ---------- */
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json',
+};
 
 function sendFile(res, file) {
   const body = fs.readFileSync(file);
@@ -78,7 +85,11 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { ok: false, error: 'cross-origin request refused' });
     }
     if (REQUIRE_HEADER && req.headers['x-flashdroid'] !== '1') {
-      return sendJson(res, 403, { ok: false, error: 'missing x-flashdroid header — this API only accepts calls from the Flashdroid UI or a client that sets it' });
+      return sendJson(res, 403, {
+        ok: false,
+        error:
+          'missing x-flashdroid header — this API only accepts calls from the Flashdroid UI or a client that sets it',
+      });
     }
     if (TOKEN && req.headers['x-flashdroid-token'] !== TOKEN) {
       return sendJson(res, 401, { ok: false, error: 'invalid or missing FLASHDROID_TOKEN' });
@@ -108,7 +119,10 @@ async function pollDevices() {
   try {
     const d = await api.discover();
     const flat = [...d.android, ...d.ios, ...d.samsung, ...d.qualcomm];
-    const sig = crypto.createHash('sha1').update(flat.map((x) => x.id + ':' + x.transport + ':' + (x.state || '')).join('|')).digest('hex');
+    const sig = crypto
+      .createHash('sha1')
+      .update(flat.map((x) => x.id + ':' + x.transport + ':' + (x.state || '')).join('|'))
+      .digest('hex');
     if (sig !== lastSignature) {
       lastSignature = sig;
       hub.emit('devices', { devices: d, at: new Date().toISOString() });
@@ -136,6 +150,13 @@ server.listen(PORT, HOST, () => {
   setInterval(pollDevices, 4000).unref();
 });
 
-process.on('SIGINT', () => { console.log('\nshutting down'); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500); });
+const shutdown = (signal) => {
+  console.log(`\n${signal} — shutting down`);
+  server.close(() => process.exit(0));
+  /* V8 writes its coverage profile on a clean exit; a hard kill loses it. */
+  setTimeout(() => process.exit(0), 1500).unref();
+};
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 module.exports = server;

@@ -1,0 +1,85 @@
+name: Bug report
+description: Something in the app, the backend or a job went wrong
+title: '[bug] '
+labels: ['bug', 'needs-triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Redact before you paste.** IMEI, serial, IMSI, account names and IPs are
+        personal data and issues are public. The app's *Privacy → Log scrubber* redacts
+        them locally; use it on anything you copy out of the terminal.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in the sidebar and at `GET /api/health`.
+      placeholder: '4.1.0'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Host OS
+      options: ['Windows', 'macOS', 'Linux', 'WSL2', 'Other']
+    validations:
+      required: true
+
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Where it happened
+      options:
+        - Dashboard / UI only
+        - adb
+        - fastboot
+        - fastbootd
+        - recovery / sideload
+        - Samsung download mode (heimdall)
+        - Qualcomm EDL
+        - iOS / DFU
+        - Package lab (payload / Odin / factory)
+        - Receipts / records
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Model and codename only — no serial numbers.
+      placeholder: 'Pixel 7 (panther), Android 15'
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got.
+      placeholder: |
+        1. Connected in fastboot
+        2. Selected boot.img, pressed Plan & flash queue
+        3. Typed FLASH
+        4. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (redacted)
+      description: Terminal output, and the receipt hash if a job finished.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before filing
+      options:
+        - label: I redacted serial numbers, IMEI and account names.
+          required: true
+        - label: I checked the gates panel — the app did not show a blocked gate I ignored.
+          required: true
+        - label: This is not a security issue (those go to SECURITY.md, privately).
+          required: true

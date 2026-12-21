@@ -1,0 +1,55 @@
+name: Feature request
+description: Propose a capability, a device, a package format or a workflow
+title: '[feat] '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project has one hard rule: a feature must not make a bad flash easier, and
+        the UI must label what it can actually do (`LIVE`, `GUIDED`, `REFERENCE`,
+        `NOT BUILT`). Proposals that add a capability without saying which one it is will
+        be asked to.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the situation, not the solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should it do?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Which kind of capability is this?
+      options:
+        - LIVE — drives a real tool on the host
+        - GUIDED — prepares commands, the user runs them
+        - REFERENCE — catalogue, playbook, documentation
+        - NOT BUILT yet — asking for it
+    validations:
+      required: true
+
+  - type: textarea
+    id: risk
+    attributes:
+      label: What can it destroy?
+      description: Which partitions, what data, what happens if the user gets it wrong.
+      placeholder: 'Writes userdata → wipes apps and files. Needs the consent gate.'
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: Upstream source
+      description: Official docs, project or spec this would follow. No invented data.
+      placeholder: 'https://source.android.com/docs/core/ota/ab'

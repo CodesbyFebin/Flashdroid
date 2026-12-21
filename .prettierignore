@@ -1,0 +1,20 @@
+node_modules/
+web-app/dist/
+web/dist/
+dist-desktop/
+desktop/dist-native/
+desktop/app/
+data/
+coverage/
+package-lock.json
+web-app/package-lock.json
+
+# The legacy single-file UI is a concatenation of fragments; formatting it
+# individually would change the built output for no benefit.
+web/parts/
+web/dist/
+
+# Generated or hand-tuned visual assets.
+docs/index.html
+docs/demo.html
+desktop/icons/

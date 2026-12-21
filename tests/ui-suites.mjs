@@ -17,7 +17,13 @@ fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
-  env: { ...process.env, PATH: path.join(ROOT, 'tests', 'fakebin') + path.delimiter + process.env.PATH, PORT: String(PORT), FLASHDROID_DATA: DATA, FAKE_STATE_DIR: path.join(DATA, 'fake') },
+  env: {
+    ...process.env,
+    PATH: path.join(ROOT, 'tests', 'fakebin') + path.delimiter + process.env.PATH,
+    PORT: String(PORT),
+    FLASHDROID_DATA: DATA,
+    FAKE_STATE_DIR: path.join(DATA, 'fake'),
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 server.stdout.on('data', () => {});
@@ -31,11 +37,22 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/409|Failed to load resource|NotAllowedError/.test(m.text())) errors.push('console: ' + m.text()); });
+page.on('console', (m) => {
+  if (m.type() === 'error' && !/409|Failed to load resource|NotAllowedError/.test(m.text()))
+    errors.push('console: ' + m.text());
+});
 
 let pass = 0;
 const bad = [];
-const check = (n, c, d = '') => { if (c) { pass++; console.log('  ok   ' + n); } else { bad.push(n + ' ' + d); console.log('  FAIL ' + n + ' ' + d); } };
+const check = (n, c, d = '') => {
+  if (c) {
+    pass++;
+    console.log('  ok   ' + n);
+  } else {
+    bad.push(n + ' ' + d);
+    console.log('  FAIL ' + n + ' ' + d);
+  }
+};
 const text = () => page.evaluate(() => document.body.innerText);
 
 try {
@@ -45,7 +62,8 @@ try {
   console.log('\n[1] nav has the new suites');
   const nav = await page.$$eval('[data-nav]', (els) => els.map((e) => e.getAttribute('data-nav')));
   check('23 sections in the sidebar', nav.length >= 23, String(nav.length));
-  for (const id of ['recoveryplus', 'jailbreak', 'privacy', 'diagnostics']) check(`nav contains ${id}`, nav.includes(id));
+  for (const id of ['recoveryplus', 'jailbreak', 'privacy', 'diagnostics'])
+    check(`nav contains ${id}`, nav.includes(id));
 
   console.log('\n[2] Recovery+');
   await page.click('[data-nav="recoveryplus"]');
@@ -61,7 +79,10 @@ try {
   const filtered = await text();
   check('error search filters to 4013', /Error 4013/.test(filtered) && !/Error 3194/.test(filtered));
   /* DFU timer */
-  await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^Start$/.test(x.textContent.trim())); if (b) b.click(); });
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => /^Start$/.test(x.textContent.trim()));
+    if (b) b.click();
+  });
   await sleep(1200);
   const dfu = await text();
   check('DFU helper runs its timer', /DFU sequence|Quick-press Volume Up/.test(dfu));
@@ -104,7 +125,8 @@ try {
   check('privacy ROM comparison present', /GrapheneOS/.test(dns) && /DivestOS/.test(dns));
 
   /* log scrubber: the one piece of real logic */
-  const log = 'I  [12:00] device serial SN9876543210 booted\nIMEI: 356938035643809 email: tech@example.com\nip 192.168.1.42 mac 3C:5A:B4:11:22:33 androidId 3f2a9b1c8d7e6f50\ncall +91 98765 43210';
+  const log =
+    'I  [12:00] device serial SN9876543210 booted\nIMEI: 356938035643809 email: tech@example.com\nip 192.168.1.42 mac 3C:5A:B4:11:22:33 androidId 3f2a9b1c8d7e6f50\ncall +91 98765 43210';
   await page.type('[data-testid="scrub-in"]', log);
   await page.click('[data-testid="scrub-run"]');
   await sleep(500);
@@ -122,21 +144,33 @@ try {
   await page.waitForFunction(() => document.body.innerText.toLowerCase().includes('health score'), { timeout: 8000 });
   const dg = await text();
   check('health score panel renders', /health score/i.test(dg));
-  check('all 11 tests listed', /Battery/.test(dg) && /Touch grid/.test(dg) && /CPU benchmark/.test(dg) && /Camera/.test(dg));
+  check(
+    'all 11 tests listed',
+    /Battery/.test(dg) && /Touch grid/.test(dg) && /CPU benchmark/.test(dg) && /Camera/.test(dg),
+  );
   check('honest note about battery health', /not exposed by Android/i.test(dg));
 
   /* display test opens a fullscreen colour */
-  await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Start colour sweep/.test(x.textContent || '')); if (b) b.click(); });
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => /Start colour sweep/.test(x.textContent || ''));
+    if (b) b.click();
+  });
   await sleep(400);
   const full = await page.evaluate(() => !!document.querySelector('[class*="z-[95]"]'));
   check('colour sweep opens fullscreen', full);
   for (let i = 0; i < 10; i++) {
     const open = await page.evaluate(() => !!document.querySelector('[class*="z-[95]"]'));
     if (!open) break;
-    await page.evaluate(() => { const el = document.querySelector('[class*="z-[95]"]'); if (el) el.click(); });
+    await page.evaluate(() => {
+      const el = document.querySelector('[class*="z-[95]"]');
+      if (el) el.click();
+    });
     await sleep(120);
   }
-  check('colour sweep closes after the last colour', !(await page.evaluate(() => !!document.querySelector('[class*="z-[95]"]'))));
+  check(
+    'colour sweep closes after the last colour',
+    !(await page.evaluate(() => !!document.querySelector('[class*="z-[95]"]'))),
+  );
 
   /* touch grid */
   /* touch grid: dispatch real mousemove events across the cells */
@@ -160,7 +194,10 @@ try {
   check('touch coverage is measured', coverage > 0, String(coverage));
 
   /* CPU benchmark produces a number */
-  await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /CPU benchmark/.test(x.textContent || '')); if (b) b.click(); });
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => /CPU benchmark/.test(x.textContent || ''));
+    if (b) b.click();
+  });
   await sleep(1500);
   const cpu = await text();
   check('CPU benchmark reports real ms', /\d+ ms \/ 6M ops/.test(cpu), cpu.slice(-200));
@@ -170,14 +207,24 @@ try {
   await page.click('[data-nav="toolbox"]');
   await page.waitForFunction(() => document.body.innerText.toLowerCase().includes('scrcpy'), { timeout: 8000 });
   const tb = await text();
-  check('toolbox renders hasher + validator + hex + mirror', /Hasher/i.test(tb) && /Luhn/i.test(tb) && /Hex viewer/i.test(tb) && /scrcpy builder/i.test(tb));
+  check(
+    'toolbox renders hasher + validator + hex + mirror',
+    /Hasher/i.test(tb) && /Luhn/i.test(tb) && /Hex viewer/i.test(tb) && /scrcpy builder/i.test(tb),
+  );
   check('scorecard lists what is not built', /NOT BUILT/i.test(tb));
   /* known SHA-256 of "abc" */
   await page.type('textarea', 'abc');
-  await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Hash text/.test(x.textContent || '')); if (b) b.click(); });
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => /Hash text/.test(x.textContent || ''));
+    if (b) b.click();
+  });
   await sleep(600);
   const hashText = await page.evaluate(() => document.body.innerText.match(/[0-9a-f]{64}/)?.[0] || '');
-  check('SHA-256 of "abc" is correct', hashText === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', hashText.slice(0, 24));
+  check(
+    'SHA-256 of "abc" is correct',
+    hashText === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    hashText.slice(0, 24),
+  );
   /* Luhn: a known-valid IMEI and a broken one */
   const imeiInput = await page.$('input[placeholder="356938035643809"]');
   await imeiInput.type('356938035643809');
@@ -193,10 +240,21 @@ try {
   await page.click('[data-nav="diagnostics"]');
   await page.waitForFunction(() => document.body.innerText.toLowerCase().includes('health score'), { timeout: 8000 });
   await sleep(300);
-  await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Save to backend/.test(x.textContent || '')); if (b) b.click(); });
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => /Save to backend/.test(x.textContent || ''));
+    if (b) b.click();
+  });
   await sleep(1200);
-  const saved = await fetch(`http://127.0.0.1:${PORT}/api/records?collection=diagnostics`, { headers: { 'x-flashdroid': '1' } }).then((r) => r.json()).catch(() => null);
-  check('diagnostic report saved through the API', !!saved && (saved.records || []).length >= 1, JSON.stringify(saved).slice(0, 160));
+  const saved = await fetch(`http://127.0.0.1:${PORT}/api/records?collection=diagnostics`, {
+    headers: { 'x-flashdroid': '1' },
+  })
+    .then((r) => r.json())
+    .catch(() => null);
+  check(
+    'diagnostic report saved through the API',
+    !!saved && (saved.records || []).length >= 1,
+    JSON.stringify(saved).slice(0, 160),
+  );
 
   check('no page errors', errors.length === 0, JSON.stringify(errors.slice(0, 3)));
 } finally {
@@ -205,4 +263,7 @@ try {
 }
 
 console.log(`\n${pass} passed, ${bad.length} failed`);
-if (bad.length) { bad.forEach((b) => console.log(' - ' + b)); process.exit(1); }
+if (bad.length) {
+  bad.forEach((b) => console.log(' - ' + b));
+  process.exit(1);
+}

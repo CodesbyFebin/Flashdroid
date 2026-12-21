@@ -14,7 +14,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist-desktop');
 const STAGE = path.join(OUT, '.stage');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-const NAME = `Flashdroid-v${VERSION}`;
 
 const rm = (p) => fs.rmSync(p, { recursive: true, force: true });
 const mkdir = (p) => fs.mkdirSync(p, { recursive: true });
@@ -33,8 +32,10 @@ const copy = (from, to) => {
 function requireBuilt() {
   const missing = [];
   if (!fs.existsSync(path.join(ROOT, 'web-app', 'dist', 'index.html'))) missing.push('web-app/dist (npm run build:ui)');
-  const legacy = fs.readdirSync(path.join(ROOT, 'web')).find?.((f) => f.startsWith('flashdroid-legacy')) || '';
-  if (!fs.existsSync(path.join(ROOT, 'web', 'dist')) || !fs.readdirSync(path.join(ROOT, 'web', 'dist')).some((f) => f.startsWith('flashdroid-legacy'))) {
+  if (
+    !fs.existsSync(path.join(ROOT, 'web', 'dist')) ||
+    !fs.readdirSync(path.join(ROOT, 'web', 'dist')).some((f) => f.startsWith('flashdroid-legacy'))
+  ) {
     missing.push('web/dist single-file build (npm run build:legacy)');
   }
   if (missing.length) {
@@ -57,10 +58,13 @@ function stageApp(dest) {
 }
 
 function writeReadme(dir, os) {
-  const needs = os === 'AllOS'
-    ? 'This bundle also contains the Electron project (desktop/electron) and the full source.'
-    : 'This launcher needs Node.js 18+ installed (https://nodejs.org). The Electron build in the All-OS ZIP does not.';
-  fs.writeFileSync(path.join(dir, 'READ-ME-FIRST.txt'), `FLASHDROID v${VERSION} — ${os}
+  const needs =
+    os === 'AllOS'
+      ? 'This bundle also contains the Electron project (desktop/electron) and the full source.'
+      : 'This launcher needs Node.js 18+ installed (https://nodejs.org). The Electron build in the All-OS ZIP does not.';
+  fs.writeFileSync(
+    path.join(dir, 'READ-ME-FIRST.txt'),
+    `FLASHDROID v${VERSION} — ${os}
 ${'='.repeat(40)}
 
 ${needs}
@@ -81,7 +85,8 @@ Close the launcher window / console to stop the backend.
 
 Everything is local: the backend binds 127.0.0.1, records and receipts stay in
 app/data/, and nothing is uploaded.
-`);
+`,
+  );
 }
 
 function zip(dir, zipName) {
@@ -137,7 +142,19 @@ console.log(`building desktop bundles for v${VERSION}`);
   copy(path.join(ROOT, 'scripts'), path.join(root, 'scripts'));
   copy(path.join(ROOT, 'tests'), path.join(root, 'tests'));
   copy(path.join(ROOT, 'web-app', 'src'), path.join(root, 'web-app', 'src'));
-  for (const f of ['package.json', 'README.md', 'AUDIT.md', 'LICENSE', 'web-app/package.json', 'web-app/vite.config.ts', 'web-app/tailwind.config.js', 'web-app/postcss.config.js', 'web-app/tsconfig.json', 'web-app/index.html', 'web-app/src/index.css']) {
+  for (const f of [
+    'package.json',
+    'README.md',
+    'AUDIT.md',
+    'LICENSE',
+    'web-app/package.json',
+    'web-app/vite.config.ts',
+    'web-app/tailwind.config.js',
+    'web-app/postcss.config.js',
+    'web-app/tsconfig.json',
+    'web-app/index.html',
+    'web-app/src/index.css',
+  ]) {
     const src = path.join(ROOT, f);
     if (fs.existsSync(src)) copy(src, path.join(root, f));
   }
@@ -148,11 +165,16 @@ console.log(`building desktop bundles for v${VERSION}`);
 }
 
 /* ---------------- checksums ---------------- */
-const files = fs.readdirSync(OUT).filter((f) => f.endsWith('.zip')).sort();
-const sums = files.map((f) => {
-  const hash = execFileSync('sha256sum', [path.join(OUT, f)], { encoding: 'utf8' }).split(' ')[0];
-  return `${hash}  ${f}`;
-}).join('\n');
+const files = fs
+  .readdirSync(OUT)
+  .filter((f) => f.endsWith('.zip'))
+  .sort();
+const sums = files
+  .map((f) => {
+    const hash = execFileSync('sha256sum', [path.join(OUT, f)], { encoding: 'utf8' }).split(' ')[0];
+    return `${hash}  ${f}`;
+  })
+  .join('\n');
 fs.writeFileSync(path.join(OUT, 'SHA256SUMS.txt'), sums + '\n');
 
 rm(STAGE);

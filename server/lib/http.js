@@ -47,7 +47,9 @@ function readJson(req) {
 
 /* Server-Sent Events fan-out. */
 class Hub {
-  constructor() { this.clients = new Set(); }
+  constructor() {
+    this.clients = new Set();
+  }
   attach(req, res) {
     res.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
@@ -58,12 +60,27 @@ class Hub {
     res.write(': connected\n\n');
     const client = { res };
     this.clients.add(client);
-    const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch { /* closed */ } }, 15000);
-    req.on('close', () => { clearInterval(ping); this.clients.delete(client); });
+    const ping = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        /* closed */
+      }
+    }, 15000);
+    req.on('close', () => {
+      clearInterval(ping);
+      this.clients.delete(client);
+    });
   }
   emit(type, data) {
     const frame = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const c of this.clients) { try { c.res.write(frame); } catch { this.clients.delete(c); } }
+    for (const c of this.clients) {
+      try {
+        c.res.write(frame);
+      } catch {
+        this.clients.delete(c);
+      }
+    }
   }
 }
 
@@ -83,7 +100,10 @@ function createRouter() {
       for (let i = 0; i < r.parts.length; i++) {
         const p = r.parts[i];
         if (p.startsWith(':')) params[p.slice(1)] = decodeURIComponent(segs[i]);
-        else if (p !== segs[i]) { ok = false; break; }
+        else if (p !== segs[i]) {
+          ok = false;
+          break;
+        }
       }
       if (ok) return { handler: r.handler, params };
     }

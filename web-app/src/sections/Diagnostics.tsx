@@ -1,7 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Activity, BatteryCharging, Camera, Check, Cpu, Download, Gauge, HardDrive, Hand, Mic, Monitor,
-  Play, RefreshCw, Smartphone, Speaker, Stethoscope, Vibrate, Wifi, X,
+  Activity,
+  BatteryCharging,
+  Camera,
+  Check,
+  Cpu,
+  Download,
+  Gauge,
+  HardDrive,
+  Hand,
+  Mic,
+  Monitor,
+  Play,
+  RefreshCw,
+  Smartphone,
+  Speaker,
+  Stethoscope,
+  Vibrate,
+  Wifi,
+  X,
 } from 'lucide-react';
 import { useApp } from '../lib/app';
 import { api } from '../lib/api';
@@ -34,26 +51,40 @@ export const DiagnosticsSection: React.FC = () => {
   const camStream = useRef<MediaStream | null>(null);
 
   const set = (id: string, status: Status, detail: string) => {
-    setResults((p) => ({ ...p, [id]: { status, detail, when: new Date().toLocaleTimeString('en-GB', { hour12: false }) } }));
+    setResults((p) => ({
+      ...p,
+      [id]: { status, detail, when: new Date().toLocaleTimeString('en-GB', { hour12: false }) },
+    }));
     push(status === 'PASS' ? 'OK' : status === 'WARN' ? 'WARN' : 'ERR', `DIAG ${id}: ${status} — ${detail}`);
   };
 
   const done = DIAG_TESTS.filter((t) => results[t.id]).length;
-  const score = done === 0 ? 0 : Math.round(DIAG_TESTS.reduce((s, t) => {
-    const r = results[t.id];
-    return s + (!r ? 0 : r.status === 'PASS' ? 100 : r.status === 'WARN' ? 55 : 0);
-  }, 0) / done);
+  const score =
+    done === 0
+      ? 0
+      : Math.round(
+          DIAG_TESTS.reduce((s, t) => {
+            const r = results[t.id];
+            return s + (!r ? 0 : r.status === 'PASS' ? 100 : r.status === 'WARN' ? 55 : 0);
+          }, 0) / done,
+        );
 
-  useEffect(() => () => {
-    audioRef.current?.osc.stop();
-    audioRef.current?.ctx.close();
-    micStream.current?.getTracks().forEach((t) => t.stop());
-    camStream.current?.getTracks().forEach((t) => t.stop());
-  }, []);
+  useEffect(
+    () => () => {
+      audioRef.current?.osc.stop();
+      audioRef.current?.ctx.close();
+      micStream.current?.getTracks().forEach((t) => t.stop());
+      camStream.current?.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
 
   /* ---------- battery (real, via backend) ---------- */
   const readBattery = async () => {
-    if (!device?.serial) { push('WARN', 'Battery needs an authorized ADB device.'); return; }
+    if (!device?.serial) {
+      push('WARN', 'Battery needs an authorized ADB device.');
+      return;
+    }
     try {
       const r = await api.shell(device.serial, 'dumpsys battery');
       const kv: Record<string, string> = {};
@@ -74,7 +105,10 @@ export const DiagnosticsSection: React.FC = () => {
   };
 
   /* ---------- display ---------- */
-  const runDisplay = () => { setColourIdx(0); setFullscreen(true); };
+  const runDisplay = () => {
+    setColourIdx(0);
+    setFullscreen(true);
+  };
 
   /* ---------- touch ---------- */
   const GRID = 12;
@@ -101,7 +135,12 @@ export const DiagnosticsSection: React.FC = () => {
         window.removeEventListener('deviceorientation', handler);
         setOrientation((o) => {
           if (o) set('sensors', 'PASS', `beta ${o.b.toFixed(1)}° · gamma ${o.g.toFixed(1)}°`);
-          else set('sensors', 'WARN', 'No motion events — this browser or device does not expose them (desktop browsers do not)');
+          else
+            set(
+              'sensors',
+              'WARN',
+              'No motion events — this browser or device does not expose them (desktop browsers do not)',
+            );
           return o;
         });
       }, 3000);
@@ -117,15 +156,27 @@ export const DiagnosticsSection: React.FC = () => {
         const ctx = new AudioContext();
         const osc = ctx.createOscillator();
         const panner = ctx.createStereoPanner();
-        osc.type = 'sine'; osc.frequency.value = 440;
-        osc.connect(panner); panner.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = 440;
+        osc.connect(panner);
+        panner.connect(ctx.destination);
         osc.start();
         audioRef.current = { ctx, osc, pan: panner };
       }
       audioRef.current.pan.pan.value = pan;
       audioRef.current.ctx.resume();
-      setTimeout(() => { try { audioRef.current?.ctx.suspend(); } catch { /* closed */ } }, 1200);
-      set('audio', 'PASS', pan < 0 ? 'left channel played — did you hear it?' : 'right channel played — did you hear it?');
+      setTimeout(() => {
+        try {
+          audioRef.current?.ctx.suspend();
+        } catch {
+          /* closed */
+        }
+      }, 1200);
+      set(
+        'audio',
+        'PASS',
+        pan < 0 ? 'left channel played — did you hear it?' : 'right channel played — did you hear it?',
+      );
     } catch (e) {
       set('audio', 'WARN', 'WebAudio blocked: ' + (e as Error).message);
     }
@@ -162,12 +213,17 @@ export const DiagnosticsSection: React.FC = () => {
   const toggleCamera = async () => {
     if (camOn) {
       camStream.current?.getTracks().forEach((t) => t.stop());
-      camStream.current = null; setCamOn(false); return;
+      camStream.current = null;
+      setCamOn(false);
+      return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       camStream.current = stream;
-      if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play(); }
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
       setCamOn(true);
       set('camera', 'PASS', 'camera stream open — check the image for dead pixels or blur');
     } catch (e) {
@@ -185,7 +241,11 @@ export const DiagnosticsSection: React.FC = () => {
       const ms = Math.round(performance.now() - t0);
       setCpuMs(ms);
       setBench(false);
-      set('cpu', ms < 400 ? 'PASS' : ms < 1200 ? 'WARN' : 'FAIL', `${ms} ms for 6M sqrt ops (this machine's browser${x === -1 ? '' : ''})`);
+      set(
+        'cpu',
+        ms < 400 ? 'PASS' : ms < 1200 ? 'WARN' : 'FAIL',
+        `${ms} ms for 6M sqrt ops (this machine's browser${x === -1 ? '' : ''})`,
+      );
     }, 30);
   };
 
@@ -194,7 +254,11 @@ export const DiagnosticsSection: React.FC = () => {
     try {
       const est = await navigator.storage.estimate();
       setStorage(est);
-      set('storage', 'PASS', `${((est.usage || 0) / 1048576).toFixed(1)} MB used of ${((est.quota || 0) / 1073741824).toFixed(1)} GB available to this browser (not the phone's storage)`);
+      set(
+        'storage',
+        'PASS',
+        `${((est.usage || 0) / 1048576).toFixed(1)} MB used of ${((est.quota || 0) / 1073741824).toFixed(1)} GB available to this browser (not the phone's storage)`,
+      );
     } catch (e) {
       set('storage', 'WARN', 'storage estimate unavailable: ' + (e as Error).message);
     }
@@ -208,7 +272,11 @@ export const DiagnosticsSection: React.FC = () => {
       await api.health();
       const ms = Math.round(performance.now() - t0);
       setPingMs(ms);
-      set('network', ms < 60 ? 'PASS' : ms < 250 ? 'WARN' : 'FAIL', `local backend ${ms} ms · ${conn?.effectiveType || 'type unknown'}${conn?.downlink ? ` · ~${conn.downlink} Mb/s` : ''}`);
+      set(
+        'network',
+        ms < 60 ? 'PASS' : ms < 250 ? 'WARN' : 'FAIL',
+        `local backend ${ms} ms · ${conn?.effectiveType || 'type unknown'}${conn?.downlink ? ` · ~${conn.downlink} Mb/s` : ''}`,
+      );
     } catch (e) {
       set('network', 'FAIL', 'backend unreachable: ' + (e as Error).message);
     }
@@ -233,7 +301,9 @@ export const DiagnosticsSection: React.FC = () => {
       '',
       '| test | status | detail |',
       '|---|---|---|',
-      ...DIAG_TESTS.map((t) => `| ${t.label} | ${results[t.id]?.status || 'not run'} | ${results[t.id]?.detail || '—'} |`),
+      ...DIAG_TESTS.map(
+        (t) => `| ${t.label} | ${results[t.id]?.status || 'not run'} | ${results[t.id]?.detail || '—'} |`,
+      ),
       '',
       '## technician notes',
       notes || '(none)',
@@ -247,8 +317,18 @@ export const DiagnosticsSection: React.FC = () => {
     const text = report();
     try {
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-      const hash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-      await api.record('diagnostics', { kind: 'diagnostic_report', score, done, results, notes, hash, at: new Date().toISOString() });
+      const hash = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      await api.record('diagnostics', {
+        kind: 'diagnostic_report',
+        score,
+        done,
+        results,
+        notes,
+        hash,
+        at: new Date().toISOString(),
+      });
       push('OK', `diagnostic report saved · sha256 ${hash.slice(0, 16)}…`);
       toast('report saved to the backend');
     } catch (e) {
@@ -260,7 +340,7 @@ export const DiagnosticsSection: React.FC = () => {
     const text = report();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
-    a.download = `diagnostic-${(device?.codename || 'device')}-${Date.now()}.md`;
+    a.download = `diagnostic-${device?.codename || 'device'}-${Date.now()}.md`;
     a.click();
     URL.revokeObjectURL(a.href);
     push('OK', 'report downloaded');
@@ -290,24 +370,54 @@ export const DiagnosticsSection: React.FC = () => {
       )}
 
       <Card>
-        <Head icon={<Stethoscope size={13} />} right={<Pill tone={score >= 80 ? 'green' : score >= 50 ? 'amber' : 'red'}>{score}/100 · {done}/{DIAG_TESTS.length} RUN</Pill>}>Health score</Head>
+        <Head
+          icon={<Stethoscope size={13} />}
+          right={
+            <Pill tone={score >= 80 ? 'green' : score >= 50 ? 'amber' : 'red'}>
+              {score}/100 · {done}/{DIAG_TESTS.length} RUN
+            </Pill>
+          }
+        >
+          Health score
+        </Head>
         <SegBar pct={score} cells={40} h={12} />
         <div className="mt-2 flex flex-wrap gap-2">
-          <button className="btn btn-bright btn-sm" onClick={runAll}><Play size={11} /> Run full diagnostic</button>
-          <button className="btn btn-sm" onClick={() => { setResults({}); setNotes(''); setTouched(new Set()); push('INFO', 'diagnostic results cleared'); }}><RefreshCw size={11} /> Reset</button>
-          <button className="btn btn-sm" onClick={saveReport}><Check size={11} /> Save to backend</button>
-          <button className="btn btn-sm" onClick={downloadReport}><Download size={11} /> Download report</button>
+          <button className="btn btn-bright btn-sm" onClick={runAll}>
+            <Play size={11} /> Run full diagnostic
+          </button>
+          <button
+            className="btn btn-sm"
+            onClick={() => {
+              setResults({});
+              setNotes('');
+              setTouched(new Set());
+              push('INFO', 'diagnostic results cleared');
+            }}
+          >
+            <RefreshCw size={11} /> Reset
+          </button>
+          <button className="btn btn-sm" onClick={saveReport}>
+            <Check size={11} /> Save to backend
+          </button>
+          <button className="btn btn-sm" onClick={downloadReport}>
+            <Download size={11} /> Download report
+          </button>
         </div>
         <div className="mt-2 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
           {DIAG_TESTS.map((t) => {
             const r = results[t.id];
             return (
-              <div key={t.id} className="flex items-center gap-2 rounded-md border border-[rgba(45,255,143,.14)] px-2 py-1">
+              <div
+                key={t.id}
+                className="flex items-center gap-2 rounded-md border border-[rgba(45,255,143,.14)] px-2 py-1"
+              >
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] text-[#e6fff1]">{t.label}</span>
                   <span className="block truncate font-term text-[9px] text-faint">{t.how}</span>
                 </span>
-                <Pill tone={!r ? 'dim' : r.status === 'PASS' ? 'green' : r.status === 'WARN' ? 'amber' : 'red'}>{r ? r.status : 'TODO'}</Pill>
+                <Pill tone={!r ? 'dim' : r.status === 'PASS' ? 'green' : r.status === 'WARN' ? 'amber' : 'red'}>
+                  {r ? r.status : 'TODO'}
+                </Pill>
               </div>
             );
           })}
@@ -316,60 +426,144 @@ export const DiagnosticsSection: React.FC = () => {
 
       <div className="grid gap-3 xl:grid-cols-2">
         <Card>
-          <Head icon={<BatteryCharging size={13} />} right={<Pill tone={battery ? 'green' : 'dim'}>{battery ? 'READ' : 'ADB'}</Pill>}>Battery</Head>
-          <button className="btn btn-sm" onClick={readBattery}><RefreshCw size={11} /> Read from device</button>
+          <Head
+            icon={<BatteryCharging size={13} />}
+            right={<Pill tone={battery ? 'green' : 'dim'}>{battery ? 'READ' : 'ADB'}</Pill>}
+          >
+            Battery
+          </Head>
+          <button className="btn btn-sm" onClick={readBattery}>
+            <RefreshCw size={11} /> Read from device
+          </button>
           {battery ? (
             <div className="mt-2 grid grid-cols-2 gap-x-3">
-              {Object.entries(battery).slice(0, 12).map(([k, v]) => (
-                <div key={k} className="flex items-center justify-between border-b border-[rgba(45,255,143,.06)] py-0.5 font-term text-[10px]"><span className="text-muted">{k}</span><span className="text-[#e6fff1]">{v}</span></div>
-              ))}
+              {Object.entries(battery)
+                .slice(0, 12)
+                .map(([k, v]) => (
+                  <div
+                    key={k}
+                    className="flex items-center justify-between border-b border-[rgba(45,255,143,.06)] py-0.5 font-term text-[10px]"
+                  >
+                    <span className="text-muted">{k}</span>
+                    <span className="text-[#e6fff1]">{v}</span>
+                  </div>
+                ))}
             </div>
-          ) : <Empty>Nothing read yet. Battery data comes from <span className="font-term">dumpsys battery</span> over the backend.</Empty>}
-          <p className="mt-1.5 text-[10px] text-faint">Battery <b>health percentage</b> (design capacity vs current) is not exposed by Android to adb without root — this panel shows the health code the device reports, not an invented number.</p>
+          ) : (
+            <Empty>
+              Nothing read yet. Battery data comes from <span className="font-term">dumpsys battery</span> over the
+              backend.
+            </Empty>
+          )}
+          <p className="mt-1.5 text-[10px] text-faint">
+            Battery <b>health percentage</b> (design capacity vs current) is not exposed by Android to adb without root
+            — this panel shows the health code the device reports, not an invented number.
+          </p>
         </Card>
 
         <Card>
-          <Head icon={<Monitor size={13} />} right={<Pill tone={results.display ? 'green' : 'dim'}>{results.display?.status || 'TODO'}</Pill>}>Display &amp; dead pixels</Head>
-          <button className="btn btn-sm" onClick={runDisplay}><Monitor size={11} /> Start colour sweep</button>
-          <p className="mt-1.5 text-[10.5px] text-muted">Eight full-screen colours. A stuck pixel shows as a dot on solid colour; tap to advance.</p>
+          <Head
+            icon={<Monitor size={13} />}
+            right={<Pill tone={results.display ? 'green' : 'dim'}>{results.display?.status || 'TODO'}</Pill>}
+          >
+            Display &amp; dead pixels
+          </Head>
+          <button className="btn btn-sm" onClick={runDisplay}>
+            <Monitor size={11} /> Start colour sweep
+          </button>
+          <p className="mt-1.5 text-[10.5px] text-muted">
+            Eight full-screen colours. A stuck pixel shows as a dot on solid colour; tap to advance.
+          </p>
           <div className="mt-2 flex gap-1">
-            {COLOURS.map((c) => <span key={c} className="h-4 flex-1 rounded-sm border border-white/20" style={{ background: c }} />)}
+            {COLOURS.map((c) => (
+              <span key={c} className="h-4 flex-1 rounded-sm border border-white/20" style={{ background: c }} />
+            ))}
           </div>
         </Card>
 
         <Card>
-          <Head icon={<Hand size={13} />} right={<Pill tone={results.touch ? 'green' : 'dim'}>{results.touch ? `${touched.size}/${GRID * GRID}` : 'TODO'}</Pill>}>Touch grid</Head>
+          <Head
+            icon={<Hand size={13} />}
+            right={
+              <Pill tone={results.touch ? 'green' : 'dim'}>
+                {results.touch ? `${touched.size}/${GRID * GRID}` : 'TODO'}
+              </Pill>
+            }
+          >
+            Touch grid
+          </Head>
           <div
             className="grid touch-none select-none gap-[2px] rounded-lg border border-[rgba(45,255,143,.2)] p-1"
             style={{ gridTemplateColumns: `repeat(${GRID}, minmax(0,1fr))` }}
-            onMouseMove={(e) => { if (e.buttons === 1) onTouch(e); }}
+            onMouseMove={(e) => {
+              if (e.buttons === 1) onTouch(e);
+            }}
             onTouchMove={onTouch}
           >
             {Array.from({ length: GRID * GRID }).map((_, i) => (
-              <span key={i} className={`aspect-square rounded-[2px] ${touched.has(i) ? 'bg-bright' : 'bg-[#0a2413]'}`} />
+              <span
+                key={i}
+                className={`aspect-square rounded-[2px] ${touched.has(i) ? 'bg-bright' : 'bg-[#0a2413]'}`}
+              />
             ))}
           </div>
-          <p className="mt-1 text-[10px] text-faint">Drag across the grid with a finger — every cell that lights up registered a touch.</p>
+          <p className="mt-1 text-[10px] text-faint">
+            Drag across the grid with a finger — every cell that lights up registered a touch.
+          </p>
         </Card>
 
         <Card>
-          <Head icon={<Activity size={13} />} right={<Pill tone={results.sensors ? 'green' : 'dim'}>{results.sensors?.status || 'TODO'}</Pill>}>Motion sensors</Head>
-          <button className="btn btn-sm" onClick={enableSensors}><Activity size={11} /> Sample for 3 s</button>
+          <Head
+            icon={<Activity size={13} />}
+            right={<Pill tone={results.sensors ? 'green' : 'dim'}>{results.sensors?.status || 'TODO'}</Pill>}
+          >
+            Motion sensors
+          </Head>
+          <button className="btn btn-sm" onClick={enableSensors}>
+            <Activity size={11} /> Sample for 3 s
+          </button>
           <div className="mt-2 flex items-center gap-3">
             <div className="relative h-16 w-16 rounded-full border border-[rgba(45,255,143,.4)]">
-              <span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bright" style={{ transform: `translate(calc(-50% + ${Math.max(-26, Math.min(26, (orientation?.g || 0) * 0.7))}px), calc(-50% + ${Math.max(-26, Math.min(26, (orientation?.b || 0) * 0.7))}px))` }} />
+              <span
+                className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bright"
+                style={{
+                  transform: `translate(calc(-50% + ${Math.max(-26, Math.min(26, (orientation?.g || 0) * 0.7))}px), calc(-50% + ${Math.max(-26, Math.min(26, (orientation?.b || 0) * 0.7))}px))`,
+                }}
+              />
             </div>
-            <p className="text-[10.5px] text-muted">{orientation ? `beta ${orientation.b.toFixed(1)}° · gamma ${orientation.g.toFixed(1)}°` : 'No sample yet. Desktop browsers do not expose motion sensors — the verdict will say so.'}</p>
+            <p className="text-[10.5px] text-muted">
+              {orientation
+                ? `beta ${orientation.b.toFixed(1)}° · gamma ${orientation.g.toFixed(1)}°`
+                : 'No sample yet. Desktop browsers do not expose motion sensors — the verdict will say so.'}
+            </p>
           </div>
         </Card>
 
         <Card>
-          <Head icon={<Speaker size={13} />} right={<Pill tone="dim">L / R</Pill>}>Audio, mic, vibration</Head>
+          <Head icon={<Speaker size={13} />} right={<Pill tone="dim">L / R</Pill>}>
+            Audio, mic, vibration
+          </Head>
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-sm" onClick={() => tone(-1)}><Speaker size={11} /> Left</button>
-            <button className="btn btn-sm" onClick={() => tone(1)}><Speaker size={11} /> Right</button>
-            <button className="btn btn-sm" onClick={startMic}><Mic size={11} /> Mic meter</button>
-            <button className="btn btn-sm" onClick={() => { if ('vibrate' in navigator) { navigator.vibrate([200, 100, 200]); set('vibration', 'PASS', 'vibration pattern sent'); } else set('vibration', 'WARN', 'this browser has no vibration API'); }}><Vibrate size={11} /> Vibrate</button>
+            <button className="btn btn-sm" onClick={() => tone(-1)}>
+              <Speaker size={11} /> Left
+            </button>
+            <button className="btn btn-sm" onClick={() => tone(1)}>
+              <Speaker size={11} /> Right
+            </button>
+            <button className="btn btn-sm" onClick={startMic}>
+              <Mic size={11} /> Mic meter
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                if ('vibrate' in navigator) {
+                  navigator.vibrate([200, 100, 200]);
+                  set('vibration', 'PASS', 'vibration pattern sent');
+                } else set('vibration', 'WARN', 'this browser has no vibration API');
+              }}
+            >
+              <Vibrate size={11} /> Vibrate
+            </button>
           </div>
           <div className="mt-2">
             <div className="mb-0.5 text-[9px] uppercase tracking-[0.1em] text-muted">mic level</div>
@@ -378,49 +572,116 @@ export const DiagnosticsSection: React.FC = () => {
         </Card>
 
         <Card>
-          <Head icon={<Camera size={13} />} right={<Pill tone={camOn ? 'green' : 'dim'}>{camOn ? 'LIVE' : 'OFF'}</Pill>}>Camera</Head>
-          <video ref={videoRef} muted playsInline className="h-[140px] w-full rounded-lg border border-[rgba(45,255,143,.2)] bg-black object-cover" />
+          <Head
+            icon={<Camera size={13} />}
+            right={<Pill tone={camOn ? 'green' : 'dim'}>{camOn ? 'LIVE' : 'OFF'}</Pill>}
+          >
+            Camera
+          </Head>
+          <video
+            ref={videoRef}
+            muted
+            playsInline
+            className="h-[140px] w-full rounded-lg border border-[rgba(45,255,143,.2)] bg-black object-cover"
+          />
           <div className="mt-1 flex flex-wrap gap-2">
-            <button className="btn btn-sm" onClick={toggleCamera}>{camOn ? <X size={11} /> : <Camera size={11} />} {camOn ? 'Stop' : 'Open camera'}</button>
-            <button className="btn btn-sm" disabled={!camOn} onClick={() => {
-              const v = videoRef.current;
-              if (!v) return;
-              const c = document.createElement('canvas');
-              c.width = v.videoWidth; c.height = v.videoHeight;
-              c.getContext('2d')?.drawImage(v, 0, 0);
-              const a = document.createElement('a');
-              a.href = c.toDataURL('image/png'); a.download = 'camera-snapshot.png'; a.click();
-              push('OK', 'snapshot saved');
-            }}><Download size={11} /> Snapshot</button>
+            <button className="btn btn-sm" onClick={toggleCamera}>
+              {camOn ? <X size={11} /> : <Camera size={11} />} {camOn ? 'Stop' : 'Open camera'}
+            </button>
+            <button
+              className="btn btn-sm"
+              disabled={!camOn}
+              onClick={() => {
+                const v = videoRef.current;
+                if (!v) return;
+                const c = document.createElement('canvas');
+                c.width = v.videoWidth;
+                c.height = v.videoHeight;
+                c.getContext('2d')?.drawImage(v, 0, 0);
+                const a = document.createElement('a');
+                a.href = c.toDataURL('image/png');
+                a.download = 'camera-snapshot.png';
+                a.click();
+                push('OK', 'snapshot saved');
+              }}
+            >
+              <Download size={11} /> Snapshot
+            </button>
           </div>
         </Card>
 
         <Card>
-          <Head icon={<Cpu size={13} />} right={<Pill tone={cpuMs ? 'green' : 'dim'}>{cpuMs ? `${cpuMs} ms` : 'TODO'}</Pill>}>Performance</Head>
+          <Head
+            icon={<Cpu size={13} />}
+            right={<Pill tone={cpuMs ? 'green' : 'dim'}>{cpuMs ? `${cpuMs} ms` : 'TODO'}</Pill>}
+          >
+            Performance
+          </Head>
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-sm" disabled={bench} onClick={runCpu}><Gauge size={11} /> {bench ? 'Running…' : 'CPU benchmark'}</button>
-            <button className="btn btn-sm" onClick={runStorage}><HardDrive size={11} /> Storage</button>
-            <button className="btn btn-sm" onClick={runNetwork}><Wifi size={11} /> Network</button>
+            <button className="btn btn-sm" disabled={bench} onClick={runCpu}>
+              <Gauge size={11} /> {bench ? 'Running…' : 'CPU benchmark'}
+            </button>
+            <button className="btn btn-sm" onClick={runStorage}>
+              <HardDrive size={11} /> Storage
+            </button>
+            <button className="btn btn-sm" onClick={runNetwork}>
+              <Wifi size={11} /> Network
+            </button>
           </div>
           <div className="mt-2 space-y-0.5 font-term text-[10px] text-muted">
-            <div>cpu: <span className="text-[#e6fff1]">{cpuMs ? `${cpuMs} ms / 6M ops` : '—'}</span></div>
-            <div>storage: <span className="text-[#e6fff1]">{storage ? `${((storage.usage || 0) / 1048576).toFixed(1)} MB used · ${((storage.quota || 0) / 1073741824).toFixed(1)} GB quota` : '—'}</span></div>
-            <div>ping: <span className="text-[#e6fff1]">{pingMs !== null ? `${pingMs} ms` : '—'}</span></div>
+            <div>
+              cpu: <span className="text-[#e6fff1]">{cpuMs ? `${cpuMs} ms / 6M ops` : '—'}</span>
+            </div>
+            <div>
+              storage:{' '}
+              <span className="text-[#e6fff1]">
+                {storage
+                  ? `${((storage.usage || 0) / 1048576).toFixed(1)} MB used · ${((storage.quota || 0) / 1073741824).toFixed(1)} GB quota`
+                  : '—'}
+              </span>
+            </div>
+            <div>
+              ping: <span className="text-[#e6fff1]">{pingMs !== null ? `${pingMs} ms` : '—'}</span>
+            </div>
           </div>
-          <p className="mt-1 text-[10px] text-faint">These numbers are this browser's, not the phone's. Device CPU/storage figures would need an on-device agent.</p>
+          <p className="mt-1 text-[10px] text-faint">
+            These numbers are this browser's, not the phone's. Device CPU/storage figures would need an on-device agent.
+          </p>
         </Card>
 
         <Card>
-          <Head icon={<Smartphone size={13} />} right={<LiveDot />}>Technician report</Head>
-          <textarea className="inp h-[70px] resize-none text-[11px]" placeholder="Notes: what the customer reported, what you measured, what you replaced…" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Head icon={<Smartphone size={13} />} right={<LiveDot />}>
+            Technician report
+          </Head>
+          <textarea
+            className="inp h-[70px] resize-none text-[11px]"
+            placeholder="Notes: what the customer reported, what you measured, what you replaced…"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
           <div className="mt-1 flex flex-wrap gap-2">
-            <button className="btn btn-sm" onClick={saveReport}><Check size={11} /> Save</button>
-            <button className="btn btn-sm" onClick={downloadReport}><Download size={11} /> Download</button>
+            <button className="btn btn-sm" onClick={saveReport}>
+              <Check size={11} /> Save
+            </button>
+            <button className="btn btn-sm" onClick={downloadReport}>
+              <Download size={11} /> Download
+            </button>
           </div>
           <div className="mt-2 max-h-[110px] overflow-auto font-term text-[10px] text-muted">
             {DIAG_TESTS.filter((t) => results[t.id]).map((t) => (
               <div key={t.id} className="border-b border-[rgba(45,255,143,.06)] py-0.5">
-                <span className={results[t.id].status === 'PASS' ? 'text-neon' : results[t.id].status === 'WARN' ? 'text-amber' : 'text-danger'}>{results[t.id].status}</span> {t.label} — {results[t.id].detail}
+                <span
+                  className={
+                    results[t.id].status === 'PASS'
+                      ? 'text-neon'
+                      : results[t.id].status === 'WARN'
+                        ? 'text-amber'
+                        : 'text-danger'
+                  }
+                >
+                  {results[t.id].status}
+                </span>{' '}
+                {t.label} — {results[t.id].detail}
               </div>
             ))}
           </div>
@@ -428,7 +689,9 @@ export const DiagnosticsSection: React.FC = () => {
       </div>
 
       <Card>
-        <Head icon={<Stethoscope size={13} />} right={<LiveDot />}>Diagnostic log</Head>
+        <Head icon={<Stethoscope size={13} />} right={<LiveDot />}>
+          Diagnostic log
+        </Head>
         <Terminal logs={logs} height={150} lines={12} />
       </Card>
     </div>

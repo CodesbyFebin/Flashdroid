@@ -5,11 +5,22 @@
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function list() {
-  return [{
-    id: 'sim:demo', platform: 'android', transport: 'sim', serial: 'SIM0000000001',
-    state: 'sim', model: 'Pixel 7 (simulated)', codename: 'panther', android: '15',
-    slot: 'a', unlocked: true, battery: 87, verifiedBoot: 'orange',
-  }];
+  return [
+    {
+      id: 'sim:demo',
+      platform: 'android',
+      transport: 'sim',
+      serial: 'SIM0000000001',
+      state: 'sim',
+      model: 'Pixel 7 (simulated)',
+      codename: 'panther',
+      android: '15',
+      slot: 'a',
+      unlocked: true,
+      battery: 87,
+      verifiedBoot: 'orange',
+    },
+  ];
 }
 
 async function runDemo(job, ctx) {

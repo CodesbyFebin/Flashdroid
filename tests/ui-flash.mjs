@@ -20,7 +20,13 @@ const IMG = path.join(DATA, 'boot.img');
 fs.writeFileSync(IMG, Buffer.alloc(8192, 0x41));
 
 const server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
-  env: { ...process.env, PATH: path.join(ROOT, 'tests', 'fakebin') + path.delimiter + process.env.PATH, PORT: String(PORT), FLASHDROID_DATA: DATA, FAKE_STATE_DIR: path.join(DATA, 'fake') },
+  env: {
+    ...process.env,
+    PATH: path.join(ROOT, 'tests', 'fakebin') + path.delimiter + process.env.PATH,
+    PORT: String(PORT),
+    FLASHDROID_DATA: DATA,
+    FAKE_STATE_DIR: path.join(DATA, 'fake'),
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 server.stdout.on('data', () => {});
@@ -34,11 +40,21 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/409|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
+page.on('console', (m) => {
+  if (m.type() === 'error' && !/409|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text());
+});
 
 let pass = 0;
 const bad = [];
-const check = (n, c, d = '') => { if (c) { pass++; console.log('  ok   ' + n); } else { bad.push(n + ' ' + d); console.log('  FAIL ' + n + ' ' + d); } };
+const check = (n, c, d = '') => {
+  if (c) {
+    pass++;
+    console.log('  ok   ' + n);
+  } else {
+    bad.push(n + ' ' + d);
+    console.log('  FAIL ' + n + ' ' + d);
+  }
+};
 const text = () => page.evaluate(() => document.body.innerText);
 
 try {
@@ -46,17 +62,25 @@ try {
   await sleep(2000);
 
   /* connect the fastboot device */
-  const chip = await page.evaluateHandle(() => [...document.querySelectorAll('[data-testid="device-chip"]')].find((b) => /fastboot/.test(b.textContent || '')));
+  const chip = await page.evaluateHandle(() =>
+    [...document.querySelectorAll('[data-testid="device-chip"]')].find((b) => /fastboot/.test(b.textContent || '')),
+  );
   await chip.asElement().click();
   await sleep(1600);
   check('fastboot device connected', /REAL DEVICE CONNECTED/.test(await text()));
 
   /* gates must block before consent */
   await page.click('[data-nav="safety"]');
-  await page.waitForFunction(() => document.body.innerText.toLowerCase().includes('pre-flight checklist'), { timeout: 8000 });
+  await page.waitForFunction(() => document.body.innerText.toLowerCase().includes('pre-flight checklist'), {
+    timeout: 8000,
+  });
   await sleep(300);
   const before = await text();
-  check('consent gate shows BLOCK before consent', /CONSENT/i.test(before) && /BLOCK/.test(before), before.slice(0, 200));
+  check(
+    'consent gate shows BLOCK before consent',
+    /CONSENT/i.test(before) && /BLOCK/.test(before),
+    before.slice(0, 200),
+  );
 
   /* fill the checklist + consent */
   for (const id of ['battery', 'backup', 'codename', 'cable', 'drivers']) {
@@ -77,20 +101,30 @@ try {
   await input.uploadFile(IMG);
   await sleep(900);
   const queued = await text();
-  check('image queued with a local hash', /boot\.img/.test(queued) && /sha256 [0-9a-f]{16}/.test(queued), queued.slice(0, 200));
+  check(
+    'image queued with a local hash',
+    /boot\.img/.test(queued) && /sha256 [0-9a-f]{16}/.test(queued),
+    queued.slice(0, 200),
+  );
 
   await page.click('[data-testid="queue-flash"]');
   let asked = false;
-  for (let i = 0; i < 40 && !asked; i++) { await sleep(200); asked = !!(await page.$('[data-testid="confirm-input"]')); }
+  for (let i = 0; i < 40 && !asked; i++) {
+    await sleep(200);
+    asked = !!(await page.$('[data-testid="confirm-input"]'));
+  }
   check('typed-word overlay appears', asked);
   if (asked) {
     const word = await page.$eval('[data-testid="confirm-input"]', (el) => el.getAttribute('placeholder'));
     check('word requested is FLASH', word === 'FLASH', String(word));
     await page.type('[data-testid="confirm-input"]', 'FLASH');
-    await page.waitForFunction(() => {
-      const b = document.querySelector('[data-testid="confirm-go"]');
-      return !!b && !b.disabled;
-    }, { timeout: 5000 });
+    await page.waitForFunction(
+      () => {
+        const b = document.querySelector('[data-testid="confirm-go"]');
+        return !!b && !b.disabled;
+      },
+      { timeout: 5000 },
+    );
     await page.click('[data-testid="confirm-go"]');
     await page.waitForFunction(() => !document.querySelector('[data-testid="confirm-go"]'), { timeout: 8000 });
   }
@@ -103,7 +137,11 @@ try {
   }
   check('flash job completed', done);
   const afterJob = await text();
-  check('fastboot flash output streamed into the terminal', /Writing 'boot'|flash:boot|Writing .boot/.test(afterJob), afterJob.slice(-400));
+  check(
+    'fastboot flash output streamed into the terminal',
+    /Writing 'boot'|flash:boot|Writing .boot/.test(afterJob),
+    afterJob.slice(-400),
+  );
 
   /* receipts */
   await page.click('[data-nav="receipts"]');
@@ -123,4 +161,7 @@ try {
 }
 
 console.log(`\n${pass} passed, ${bad.length} failed`);
-if (bad.length) { bad.forEach((b) => console.log(' - ' + b)); process.exit(1); }
+if (bad.length) {
+  bad.forEach((b) => console.log(' - ' + b));
+  process.exit(1);
+}

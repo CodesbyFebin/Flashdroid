@@ -1,0 +1,15 @@
+{
+  "all": true,
+  "src": ["server"],
+  "include": ["server/**/*.js"],
+  "exclude": ["server/lib/providers/sim.js"],
+  "reporter": ["text-summary", "text", "lcov"],
+  "report-dir": "coverage",
+  "clean": true,
+  "exclude-after-remap": true,
+  "check-coverage": true,
+  "lines": 70,
+  "functions": 60,
+  "branches": 50,
+  "statements": 70
+}

@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: ['main']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: lint · typecheck · tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web-app/package-lock.json
+
+      - name: Install dev tooling (root)
+        run: npm ci --no-audit --no-fund
+
+      - name: Install UI dependencies
+        run: cd web-app && npm ci --no-audit --no-fund
+
+      - name: Lint (zero warnings allowed)
+        run: npm run lint
+
+      - name: Typecheck the UI
+        run: npm run typecheck
+
+      - name: Unit + stack tests, with coverage
+        run: npm run test:coverage
+
+      - name: Build both UIs
+        run: npm run build
+
+      - name: Build the desktop bundles
+        run: node scripts/build-desktop.mjs
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: warn
+
+      - name: Upload desktop bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: flashdroid-bundles
+          path: dist-desktop/*.zip
+
+  ui:
+    name: browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web-app/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+      - run: cd web-app && npm ci --no-audit --no-fund
+
+      - name: Install Chromium
+        run: sudo apt-get update && sudo apt-get install -y chromium-browser || sudo apt-get install -y chromium
+
+      - name: Build both UIs
+        run: npm run build
+
+      - name: Browser flows
+        env:
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium-browser
+        run: |
+          npm run test:ui
+        continue-on-error: false
+
+  docker:
+    name: docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t flashdroid:ci .
+      - name: Smoke test the image
+        run: |
+          docker run -d --name fd -p 8756:8756 flashdroid:ci
+          for i in $(seq 1 30); do
+            if curl -fsS -H 'x-flashdroid: 1' http://127.0.0.1:8756/api/health > /tmp/health.json; then break; fi
+            sleep 1
+          done
+          cat /tmp/health.json
+          node -e "const h=require('/tmp/health.json'); if(!h.ok) process.exit(1); console.log('version', h.version)"
+          docker rm -f fd

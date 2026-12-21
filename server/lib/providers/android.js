@@ -28,7 +28,8 @@ function parseAdbDevices(text) {
       id: 'adb:' + serial,
       platform: 'android',
       transport: state === 'recovery' || state === 'sideload' ? state : 'adb',
-      serial, state,
+      serial,
+      state,
       model: (props.model || '').replace(/_/g, ' '),
       codename: props.device || props.product || '',
       product: props.product || '',
@@ -45,17 +46,27 @@ function parseFastbootDevices(text) {
     if (!t || /^< waiting for/.test(t)) continue;
     const serial = t.split(/\s+/)[0];
     if (!serial) continue;
-    out.push({ id: 'fastboot:' + serial, platform: 'android', transport: 'fastboot', serial, state: 'fastboot', model: '', codename: '', product: '' });
+    out.push({
+      id: 'fastboot:' + serial,
+      platform: 'android',
+      transport: 'fastboot',
+      serial,
+      state: 'fastboot',
+      model: '',
+      codename: '',
+      product: '',
+    });
   }
   return out;
 }
 
 /* One shell round-trip for the properties the UI and gates need. */
 async function adbDetail(serial, signal) {
-  const cmd = 'getprop ro.product.device; getprop ro.product.model; getprop ro.build.version.release; '
-    + 'getprop ro.boot.slot_suffix; getprop ro.boot.verifiedbootstate; getprop ro.build.version.security_patch; '
-    + 'getprop ro.build.id; which su 2>/dev/null || echo -; '
-    + 'dumpsys battery | grep -m1 "level:"; getprop ro.serialno';
+  const cmd =
+    'getprop ro.product.device; getprop ro.product.model; getprop ro.build.version.release; ' +
+    'getprop ro.boot.slot_suffix; getprop ro.boot.verifiedbootstate; getprop ro.build.version.security_patch; ' +
+    'getprop ro.build.id; which su 2>/dev/null || echo -; ' +
+    'dumpsys battery | grep -m1 "level:"; getprop ro.serialno';
   const r = await tools.run(tools.require('adb'), ['-s', serial, 'shell', cmd], { timeoutMs: 8000, signal });
   const lines = r.stdout.split(/\r?\n/).map((l) => l.trim());
   const level = (r.stdout.match(/level:\s*(\d+)/) || [])[1];
@@ -78,7 +89,7 @@ async function fastbootDetail(serial, signal) {
   const text = r.stdout + '\n' + r.stderr;
   const gv = {};
   for (const line of text.split(/\r?\n/)) {
-    const m = line.match(/^\(bootloader\)\s*([\w.:\-]+):\s*(.*)$/) || line.match(/^([\w.:\-]+):\s*(.*)$/);
+    const m = line.match(/^\(bootloader\)\s*([\w.:-]+):\s*(.*)$/) || line.match(/^([\w.:-]+):\s*(.*)$/);
     if (m) gv[m[1]] = m[2].trim();
   }
   const mv = gv['battery-voltage'];
@@ -93,7 +104,8 @@ async function fastbootDetail(serial, signal) {
     model: gv['product-name'] || '',
     slot: (gv['current-slot'] || '').trim(),
     unlocked: gv.unlocked ? /yes|true/i.test(gv.unlocked) : undefined,
-    battery, batteryVoltage: mv || '',
+    battery,
+    batteryVoltage: mv || '',
     maxDownloadSize: gv['max-download-size'] || '',
     isUserspace: gv['is-userspace'] || '',
     bootloader: gv['version-bootloader'] || '',
@@ -118,14 +130,17 @@ async function list({ detail = false, signal } = {}) {
   if (detail) {
     /* Enrich every device in parallel; a device that is busy or drops off USB
        keeps its basic entry plus detailError instead of vanishing. */
-    const enriched = await Promise.all(unique.map(async (d) => {
-      try {
-        const extra = d.transport === 'fastboot' ? await fastbootDetail(d.serial, signal) : await adbDetail(d.serial, signal);
-        return { ...d, ...extra, id: d.id, transport: d.transport, platform: 'android' };
-      } catch (e) {
-        return { ...d, detailError: e.message };
-      }
-    }));
+    const enriched = await Promise.all(
+      unique.map(async (d) => {
+        try {
+          const extra =
+            d.transport === 'fastboot' ? await fastbootDetail(d.serial, signal) : await adbDetail(d.serial, signal);
+          return { ...d, ...extra, id: d.id, transport: d.transport, platform: 'android' };
+        } catch (e) {
+          return { ...d, detailError: e.message };
+        }
+      }),
+    );
     return enriched;
   }
   cache = { at: now, devices: unique };
@@ -137,7 +152,8 @@ async function detail(id, signal) {
   const dev = all.find((d) => d.id === id);
   if (!dev) return null;
   try {
-    const extra = dev.transport === 'fastboot' ? await fastbootDetail(dev.serial, signal) : await adbDetail(dev.serial, signal);
+    const extra =
+      dev.transport === 'fastboot' ? await fastbootDetail(dev.serial, signal) : await adbDetail(dev.serial, signal);
     return { ...dev, ...extra, id: dev.id, transport: dev.transport, platform: 'android' };
   } catch (e) {
     return { ...dev, detailError: e.message };
@@ -169,7 +185,8 @@ async function runFastbootFlash(job, ctx, file) {
   let imagePath = file ? file.path : null;
   if (!imagePath && job.params.serverFile) {
     const p = path.resolve(job.params.serverFile);
-    if (!p.startsWith(store.DATA + path.sep) || !fs.existsSync(p)) throw new Error('server-side image path is outside the data directory or missing');
+    if (!p.startsWith(store.DATA + path.sep) || !fs.existsSync(p))
+      throw new Error('server-side image path is outside the data directory or missing');
     imagePath = p;
     file = { path: p, name: path.basename(p), size: fs.statSync(p).size, sha256: await store.hashFile(p) };
   }
@@ -180,7 +197,9 @@ async function runFastbootFlash(job, ctx, file) {
   args.push(partition, imagePath);
   ctx.progress(3, 'starting');
   const r = await tools.run(tools.require('fastboot'), ['-s', serial, ...args], {
-    timeoutMs: 60 * 60 * 1000, signal: ctx.signal, onLine: progressFromFastboot(ctx),
+    timeoutMs: 60 * 60 * 1000,
+    signal: ctx.signal,
+    onLine: progressFromFastboot(ctx),
     onSpawn: (child) => ctx.register(child),
   });
   if (r.code !== 0) throw new Error(`fastboot flash failed (exit ${r.code}${r.killedFor ? ', ' + r.killedFor : ''})`);
@@ -191,7 +210,9 @@ async function runFastbootUpdate(job, ctx, file) {
   const { serial } = job.params;
   if (!file) throw new Error('package file missing on the server');
   const r = await tools.run(tools.require('fastboot'), ['-s', serial, 'update', file.path], {
-    timeoutMs: 90 * 60 * 1000, signal: ctx.signal, onLine: progressFromFastboot(ctx),
+    timeoutMs: 90 * 60 * 1000,
+    signal: ctx.signal,
+    onLine: progressFromFastboot(ctx),
     onSpawn: (child) => ctx.register(child),
   });
   if (r.code !== 0) throw new Error(`fastboot update failed (exit ${r.code})`);
@@ -202,7 +223,9 @@ async function runFastbootBoot(job, ctx, file) {
   const { serial } = job.params;
   if (!file) throw new Error('image file missing on the server');
   const r = await tools.run(tools.require('fastboot'), ['-s', serial, 'boot', file.path], {
-    timeoutMs: 20 * 60 * 1000, signal: ctx.signal, onLine: progressFromFastboot(ctx),
+    timeoutMs: 20 * 60 * 1000,
+    signal: ctx.signal,
+    onLine: progressFromFastboot(ctx),
     onSpawn: (child) => ctx.register(child),
   });
   if (r.code !== 0) throw new Error(`fastboot boot failed (exit ${r.code}) — nothing was written to flash`);
@@ -212,7 +235,9 @@ async function runFastbootBoot(job, ctx, file) {
 async function runFastbootSimple(job, ctx) {
   const { serial, args } = job.params;
   const r = await tools.run(tools.require('fastboot'), ['-s', serial, ...args], {
-    timeoutMs: 30 * 60 * 1000, signal: ctx.signal, onLine: progressFromFastboot(ctx),
+    timeoutMs: 30 * 60 * 1000,
+    signal: ctx.signal,
+    onLine: progressFromFastboot(ctx),
     onSpawn: (child) => ctx.register(child),
   });
   if (r.code !== 0) throw new Error(`fastboot ${args.join(' ')} failed (exit ${r.code})`);
@@ -223,7 +248,8 @@ async function runAdbSideload(job, ctx, file) {
   const { serial } = job.params;
   if (!file) throw new Error('package file missing on the server');
   const r = await tools.run(tools.require('adb'), ['-s', serial, 'sideload', file.path], {
-    timeoutMs: 60 * 60 * 1000, signal: ctx.signal,
+    timeoutMs: 60 * 60 * 1000,
+    signal: ctx.signal,
     onSpawn: (child) => ctx.register(child),
     onLine: (lvl, line) => {
       ctx.log(lvl === 'err' ? 'ERR' : 'OUT', line);
@@ -242,12 +268,16 @@ async function runAdbDebloat(job, ctx) {
   let i = 0;
   for (const pkg of packages) {
     if (ctx.signal.aborted) throw new Error('cancelled');
-    const r = await tools.run(tools.require('adb'), ['-s', serial, 'shell', 'pm', 'uninstall', '--user', '0', pkg], { timeoutMs: 20000, signal: ctx.signal, onSpawn: (c) => ctx.register(c) });
+    const r = await tools.run(tools.require('adb'), ['-s', serial, 'shell', 'pm', 'uninstall', '--user', '0', pkg], {
+      timeoutMs: 20000,
+      signal: ctx.signal,
+      onSpawn: (c) => ctx.register(c),
+    });
     const out = (r.stdout + r.stderr).trim();
     const ok = /Success/i.test(out);
     results.push({ package: pkg, ok, out });
     ctx.log(ok ? 'OKAY' : 'WARN', `${pkg}: ${out || 'no output'}`);
-    ctx.progress(((++i) / packages.length) * 100, 'debloating');
+    ctx.progress((++i / packages.length) * 100, 'debloating');
   }
   return { removed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
 }
@@ -258,12 +288,16 @@ async function runAdbRestorePackages(job, ctx) {
   let i = 0;
   for (const pkg of packages) {
     if (ctx.signal.aborted) throw new Error('cancelled');
-    const r = await tools.run(tools.require('adb'), ['-s', serial, 'shell', 'pm', 'install-existing', pkg], { timeoutMs: 20000, signal: ctx.signal, onSpawn: (c) => ctx.register(c) });
+    const r = await tools.run(tools.require('adb'), ['-s', serial, 'shell', 'pm', 'install-existing', pkg], {
+      timeoutMs: 20000,
+      signal: ctx.signal,
+      onSpawn: (c) => ctx.register(c),
+    });
     const out = (r.stdout + r.stderr).trim();
     const ok = /installed for user|Success/i.test(out);
     results.push({ package: pkg, ok, out });
     ctx.log(ok ? 'OKAY' : 'WARN', `${pkg}: ${out || 'no output'}`);
-    ctx.progress(((++i) / packages.length) * 100, 'restoring packages');
+    ctx.progress((++i / packages.length) * 100, 'restoring packages');
   }
   return { restored: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
 }
@@ -278,11 +312,13 @@ async function runAdbBackup(job, ctx) {
   for (const remote of targets) {
     if (ctx.signal.aborted) throw new Error('cancelled');
     const r = await tools.run(tools.require('adb'), ['-s', serial, 'pull', remote, dir], {
-      timeoutMs: 30 * 60 * 1000, signal: ctx.signal, onSpawn: (c) => ctx.register(c),
+      timeoutMs: 30 * 60 * 1000,
+      signal: ctx.signal,
+      onSpawn: (c) => ctx.register(c),
       onLine: (lvl, line) => ctx.log(lvl === 'err' ? 'ERR' : 'OUT', line),
     });
     pulled.push({ remote, ok: r.code === 0, dir });
-    ctx.progress(((++i) / targets.length) * 100, 'pulling ' + remote);
+    ctx.progress((++i / targets.length) * 100, 'pulling ' + remote);
   }
   return { dir, pulled };
 }
@@ -291,8 +327,14 @@ async function runAdbPush(job, ctx, file) {
   const { serial, remote = '/sdcard/Download/' } = job.params;
   if (!file) throw new Error('file missing on the server');
   const r = await tools.run(tools.require('adb'), ['-s', serial, 'push', file.path, remote], {
-    timeoutMs: 60 * 60 * 1000, signal: ctx.signal, onSpawn: (c) => ctx.register(c),
-    onLine: (lvl, line) => { ctx.log(lvl === 'err' ? 'ERR' : 'OUT', line); const m = line.match(/(\d{1,3})%/); if (m) ctx.progress(Number(m[1]), 'pushing'); },
+    timeoutMs: 60 * 60 * 1000,
+    signal: ctx.signal,
+    onSpawn: (c) => ctx.register(c),
+    onLine: (lvl, line) => {
+      ctx.log(lvl === 'err' ? 'ERR' : 'OUT', line);
+      const m = line.match(/(\d{1,3})%/);
+      if (m) ctx.progress(Number(m[1]), 'pushing');
+    },
   });
   if (r.code !== 0) throw new Error(`adb push failed (exit ${r.code})`);
   return { file: file.name, remote, ms: r.ms };
@@ -303,7 +345,9 @@ async function runAdbPull(job, ctx) {
   const dir = dest || path.join(store.DATA, 'backups', String(serial).replace(/[^\w-]/g, '_'));
   fs.mkdirSync(dir, { recursive: true });
   const r = await tools.run(tools.require('adb'), ['-s', serial, 'pull', remote, dir], {
-    timeoutMs: 60 * 60 * 1000, signal: ctx.signal, onSpawn: (c) => ctx.register(c),
+    timeoutMs: 60 * 60 * 1000,
+    signal: ctx.signal,
+    onSpawn: (c) => ctx.register(c),
     onLine: (lvl, line) => ctx.log(lvl === 'err' ? 'ERR' : 'OUT', line),
   });
   if (r.code !== 0) throw new Error(`adb pull failed (exit ${r.code})`);
@@ -324,14 +368,33 @@ async function adbShell(serial, cmd, signal) {
   return { code: r.code, out: (r.stdout + (r.stderr ? '\n' + r.stderr : '')).trim() };
 }
 
-
 /* ---------------- package pipelines (2.7) ---------------- */
 function partitionOrder(names) {
   /* bootloader-critical first, then the rest: a half-written chain of trust is
      worse than an untouched device. */
-  const first = ['bootloader', 'xbl', 'abl', 'tz', 'hyp', 'keymaster', 'devcfg', 'aop', 'qupfw', 'uefisecapp', 'modem', 'vbmeta', 'vbmeta_system', 'dtbo', 'boot', 'init_boot', 'vendor_boot', 'recovery'];
+  const first = [
+    'bootloader',
+    'xbl',
+    'abl',
+    'tz',
+    'hyp',
+    'keymaster',
+    'devcfg',
+    'aop',
+    'qupfw',
+    'uefisecapp',
+    'modem',
+    'vbmeta',
+    'vbmeta_system',
+    'dtbo',
+    'boot',
+    'init_boot',
+    'vendor_boot',
+    'recovery',
+  ];
   return [...names].sort((a, b) => {
-    const ia = first.indexOf(a); const ib = first.indexOf(b);
+    const ia = first.indexOf(a);
+    const ib = first.indexOf(b);
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
   });
 }
@@ -343,24 +406,38 @@ async function runPayloadExtract(job, ctx, file) {
   let source = file.path;
   /* Accept a zip that contains payload.bin as well as a bare payload.bin. */
   const head = Buffer.alloc(4);
-  const fd = fs.openSync(file.path, 'r'); fs.readSync(fd, head, 0, 4, 0); fs.closeSync(fd);
+  const fd = fs.openSync(file.path, 'r');
+  fs.readSync(fd, head, 0, 4, 0);
+  fs.closeSync(fd);
   if (head.toString('latin1', 0, 2) === 'PK') {
     const entry = archive.readZipEntriesFromFile(file.path).find((e) => /(^|\/)payload\.bin$/.test(e.name));
-    if (!entry) throw new Error('this zip has no payload.bin — it may be a fastboot package; flash it with "fastboot update" instead');
+    if (!entry)
+      throw new Error(
+        'this zip has no payload.bin — it may be a fastboot package; flash it with "fastboot update" instead',
+      );
     source = path.join(outDir, 'payload.bin');
     fs.mkdirSync(outDir, { recursive: true });
     await archive.extractZipEntryToFile(file.path, entry.name, source);
     ctx.log('INFO', `payload.bin extracted from ${file.name} (${(fs.statSync(source).size / 1048576).toFixed(1)} MB)`);
   }
   const only = (job.params.partitions || []).length ? job.params.partitions : null;
-  const res = await payloadLib.extractPayload(source, { outDir, only, onProgress: ctx.progress, log: (l, m) => ctx.log(l, m), signal: ctx.signal });
+  const res = await payloadLib.extractPayload(source, {
+    outDir,
+    only,
+    onProgress: ctx.progress,
+    log: (l, m) => ctx.log(l, m),
+    signal: ctx.signal,
+  });
   ctx.log('OKAY', `${res.extracted.length} partition image(s) written to ${outDir}`);
   return { outDir, ...res };
 }
 
 async function fastbootFlashFile(serial, partition, filePath, ctx) {
   const r = await tools.run(tools.require('fastboot'), ['-s', serial, 'flash', partition, filePath], {
-    timeoutMs: 60 * 60 * 1000, signal: ctx.signal, onLine: progressFromFastboot(ctx), onSpawn: (c) => ctx.register(c),
+    timeoutMs: 60 * 60 * 1000,
+    signal: ctx.signal,
+    onLine: progressFromFastboot(ctx),
+    onSpawn: (c) => ctx.register(c),
   });
   return { ok: r.code === 0, out: (r.stdout + r.stderr).trim().slice(-1500), ms: r.ms };
 }
@@ -375,26 +452,45 @@ async function runOtaFlash(job, ctx, file) {
   if (pkg.kind === 'fastboot-package') {
     ctx.progress(5, 'fastboot update');
     const r = await tools.run(tools.require('fastboot'), ['-s', serial, 'update', file.path], {
-      timeoutMs: 90 * 60 * 1000, signal: ctx.signal, onLine: progressFromFastboot(ctx), onSpawn: (c) => ctx.register(c),
+      timeoutMs: 90 * 60 * 1000,
+      signal: ctx.signal,
+      onLine: progressFromFastboot(ctx),
+      onSpawn: (c) => ctx.register(c),
     });
     if (r.code !== 0) throw new Error('fastboot update failed (exit ' + r.code + ')');
     return { kind: pkg.kind, ms: r.ms };
   }
-  if (pkg.kind !== 'ota-payload') throw new Error(`package type "${pkg.kind}" cannot be flashed as an OTA — use a full OTA zip or a fastboot package`);
+  if (pkg.kind !== 'ota-payload')
+    throw new Error(
+      `package type "${pkg.kind}" cannot be flashed as an OTA — use a full OTA zip or a fastboot package`,
+    );
 
-  const outDir = path.join(store.DATA, 'extracted', path.basename(file.name, path.extname(file.name)) + '-' + Date.now());
+  const outDir = path.join(
+    store.DATA,
+    'extracted',
+    path.basename(file.name, path.extname(file.name)) + '-' + Date.now(),
+  );
   ctx.progress(2, 'extracting payload');
-  const extracted = await payloadLib.extractPayload(pkg.payloadPath, { outDir, onProgress: (p, ph) => ctx.progress(2 + p * 0.5, ph), log: (l, m) => ctx.log(l, m), signal: ctx.signal });
+  const extracted = await payloadLib.extractPayload(pkg.payloadPath, {
+    outDir,
+    onProgress: (p, ph) => ctx.progress(2 + p * 0.5, ph),
+    log: (l, m) => ctx.log(l, m),
+    signal: ctx.signal,
+  });
   const wanted = (job.params.partitions || []).length ? job.params.partitions : extracted.extracted.map((e) => e.name);
   const ordered = partitionOrder(wanted);
   const flashed = [];
   for (let i = 0; i < ordered.length; i++) {
     const name = ordered[i];
     const img = extracted.extracted.find((e) => e.name === name);
-    if (!img) { ctx.log('WARN', `${name}: not in the payload — skipped`); continue; }
+    if (!img) {
+      ctx.log('WARN', `${name}: not in the payload — skipped`);
+      continue;
+    }
     ctx.progress(52 + Math.round(((i + 1) / ordered.length) * 46), 'flashing ' + name);
     const res = await fastbootFlashFile(serial, name, img.path, ctx);
-    if (!res.ok) throw new Error(`flashing ${name} failed: ${res.out.split(/\r?\n/).filter(Boolean).slice(-3).join(' | ')}`);
+    if (!res.ok)
+      throw new Error(`flashing ${name} failed: ${res.out.split(/\r?\n/).filter(Boolean).slice(-3).join(' | ')}`);
     flashed.push({ partition: name, size: img.size, sha256: img.sha256 });
   }
   if (job.params.reboot !== false) {
@@ -406,7 +502,10 @@ async function runOtaFlash(job, ctx, file) {
 
 /* ---------------- root pipeline ---------------- */
 async function adbHasRoot(serial, ctx) {
-  const r = await tools.run(tools.require('adb'), ['-s', serial, 'shell', 'su -c id'], { timeoutMs: 15000, signal: ctx.signal });
+  const r = await tools.run(tools.require('adb'), ['-s', serial, 'shell', 'su -c id'], {
+    timeoutMs: 15000,
+    signal: ctx.signal,
+  });
   return r.code === 0 && /uid=0/.test(r.stdout);
 }
 
@@ -422,7 +521,20 @@ async function runRootPrepare(job, ctx, file) {
   if (file) {
     fs.copyFileSync(file.path, dest);
     const sha256 = await store.hashFile(dest);
-    fs.writeFileSync(path.join(dir, 'stock.json'), JSON.stringify({ partition: part, sha256, at: new Date().toISOString(), codename: (job.device && job.device.codename) || '', source: 'uploaded: ' + file.name }, null, 2));
+    fs.writeFileSync(
+      path.join(dir, 'stock.json'),
+      JSON.stringify(
+        {
+          partition: part,
+          sha256,
+          at: new Date().toISOString(),
+          codename: (job.device && job.device.codename) || '',
+          source: 'uploaded: ' + file.name,
+        },
+        null,
+        2,
+      ),
+    );
     ctx.progress(100, 'stored');
     ctx.log('OKAY', `stock ${part} stored from ${file.name} · sha256 ${sha256.slice(0, 16)}…`);
     ctx.log('INFO', 'patch it in the Magisk app (Install → Select and Patch a File), then Root → Flash patched image.');
@@ -432,21 +544,49 @@ async function runRootPrepare(job, ctx, file) {
   /* Path B: dump it from the device, which needs root already. */
   const rooted = await adbHasRoot(serial, ctx);
   if (!rooted) {
-    throw new Error(`cannot read /dev/block/by-name/${part} without root. Extract ${part}.img from the factory package or OTA payload for this exact build and upload it as the stock image — never patch a boot image you cannot restore.`);
+    throw new Error(
+      `cannot read /dev/block/by-name/${part} without root. Extract ${part}.img from the factory package or OTA payload for this exact build and upload it as the stock image — never patch a boot image you cannot restore.`,
+    );
   }
   ctx.log('INFO', 'root available — dumping the partition through adb shell su');
-  const dump = await tools.run(tools.require('adb'), ['-s', serial, 'shell', `su -c 'dd if=/dev/block/by-name/${part} of=/sdcard/ff-stock-${part}.img'`], {
-    timeoutMs: 5 * 60 * 1000, signal: ctx.signal, onSpawn: (c) => ctx.register(c), onLine: (l, m) => ctx.log(l === 'err' ? 'OUT' : 'OUT', m),
-  });
+  const dump = await tools.run(
+    tools.require('adb'),
+    ['-s', serial, 'shell', `su -c 'dd if=/dev/block/by-name/${part} of=/sdcard/ff-stock-${part}.img'`],
+    {
+      timeoutMs: 5 * 60 * 1000,
+      signal: ctx.signal,
+      onSpawn: (c) => ctx.register(c),
+      onLine: (l, m) => ctx.log(l === 'err' ? 'OUT' : 'OUT', m),
+    },
+  );
   if (dump.code !== 0) throw new Error('dd failed: ' + (dump.stderr || dump.stdout).trim().slice(0, 300));
   const pull = await tools.run(tools.require('adb'), ['-s', serial, 'pull', `/sdcard/ff-stock-${part}.img`, dest], {
-    timeoutMs: 10 * 60 * 1000, signal: ctx.signal, onSpawn: (c) => ctx.register(c), onLine: (l, m) => ctx.log('OUT', m),
+    timeoutMs: 10 * 60 * 1000,
+    signal: ctx.signal,
+    onSpawn: (c) => ctx.register(c),
+    onLine: (l, m) => ctx.log('OUT', m),
   });
   if (pull.code !== 0) throw new Error('adb pull failed: ' + pull.stderr.trim().slice(0, 300));
   const sha256 = await store.hashFile(dest);
-  fs.writeFileSync(path.join(dir, 'stock.json'), JSON.stringify({ partition: part, sha256, at: new Date().toISOString(), codename: (job.device && job.device.codename) || '', source: 'on-device dump' }, null, 2));
+  fs.writeFileSync(
+    path.join(dir, 'stock.json'),
+    JSON.stringify(
+      {
+        partition: part,
+        sha256,
+        at: new Date().toISOString(),
+        codename: (job.device && job.device.codename) || '',
+        source: 'on-device dump',
+      },
+      null,
+      2,
+    ),
+  );
   ctx.log('OKAY', `stock ${part} saved: ${dest} · sha256 ${sha256.slice(0, 16)}…`);
-  ctx.log('INFO', 'copy it to the phone and patch it in the Magisk app (Install → Select and Patch a File), then flash the patched image with Root → Flash patched image.');
+  ctx.log(
+    'INFO',
+    'copy it to the phone and patch it in the Magisk app (Install → Select and Patch a File), then flash the patched image with Root → Flash patched image.',
+  );
   return { partition: part, path: dest, sha256 };
 }
 
@@ -466,7 +606,9 @@ function readStock(serial, part, codename) {
       if (d === want || (codename && j.codename && j.codename === codename)) {
         return { ...j, path: path.join(root, d, `stock-${part}.img`) };
       }
-    } catch { /* skip unreadable */ }
+    } catch {
+      /* skip unreadable */
+    }
   }
   return null;
 }
@@ -478,11 +620,19 @@ async function runRootFlash(job, ctx, file) {
   const stock = readStock(serial, part, job.device && job.device.codename);
   const patchedSha = await store.hashFile(file.path);
   if (stock && stock.sha256 === patchedSha) {
-    throw new Error('this file is identical to the stock image you pulled — nothing was patched. Patch it in the Magisk app first.');
+    throw new Error(
+      'this file is identical to the stock image you pulled — nothing was patched. Patch it in the Magisk app first.',
+    );
   }
-  ctx.log('INFO', stock ? `stock ${part} reference: ${stock.sha256.slice(0, 16)}… · patched: ${patchedSha.slice(0, 16)}…` : 'no stock reference recorded for this device — flashing the patched image without a rollback copy');
+  ctx.log(
+    'INFO',
+    stock
+      ? `stock ${part} reference: ${stock.sha256.slice(0, 16)}… · patched: ${patchedSha.slice(0, 16)}…`
+      : 'no stock reference recorded for this device — flashing the patched image without a rollback copy',
+  );
   const res = await fastbootFlashFile(serial, part, file.path, ctx);
-  if (!res.ok) throw new Error(`flashing patched ${part} failed: ${res.out.split(/\r?\n/).filter(Boolean).slice(-3).join(' | ')}`);
+  if (!res.ok)
+    throw new Error(`flashing patched ${part} failed: ${res.out.split(/\r?\n/).filter(Boolean).slice(-3).join(' | ')}`);
   ctx.progress(85, 'rebooting to verify root');
   await tools.run(tools.require('fastboot'), ['-s', serial, 'reboot'], { timeoutMs: 30000, signal: ctx.signal });
   /* Best-effort verification: the device needs to boot and re-authorise ADB. */
@@ -491,7 +641,12 @@ async function runRootFlash(job, ctx, file) {
     await tools.run(tools.require('adb'), ['-s', serial, 'wait-for-device'], { timeoutMs: 120000, signal: ctx.signal });
     await new Promise((r) => setTimeout(r, 5000));
     rootVerified = await adbHasRoot(serial, ctx);
-    ctx.log(rootVerified ? 'OKAY' : 'WARN', rootVerified ? 'root verified: su -c id returned uid=0' : 'device rebooted but su did not answer — open the Magisk app once, then re-check Root status');
+    ctx.log(
+      rootVerified ? 'OKAY' : 'WARN',
+      rootVerified
+        ? 'root verified: su -c id returned uid=0'
+        : 'device rebooted but su did not answer — open the Magisk app once, then re-check Root status',
+    );
   } catch (e) {
     ctx.log('WARN', 'root verification skipped: ' + e.message);
   }
@@ -505,17 +660,23 @@ async function runUnroot(job, ctx, file) {
   const stock = readStock(serial, part, job.device && job.device.codename);
   if (!stockPath && stock) stockPath = stock.path;
   if (!stockPath || !fs.existsSync(stockPath)) {
-    throw new Error(`no stock ${part} image for this device. Pull it first (Root → Prepare), or upload the stock image.`);
+    throw new Error(
+      `no stock ${part} image for this device. Pull it first (Root → Prepare), or upload the stock image.`,
+    );
   }
   const res = await fastbootFlashFile(serial, part, stockPath, ctx);
-  if (!res.ok) throw new Error(`restoring stock ${part} failed: ${res.out.split(/\r?\n/).filter(Boolean).slice(-3).join(' | ')}`);
+  if (!res.ok)
+    throw new Error(`restoring stock ${part} failed: ${res.out.split(/\r?\n/).filter(Boolean).slice(-3).join(' | ')}`);
   ctx.progress(95, 'rebooting');
   await tools.run(tools.require('fastboot'), ['-s', serial, 'reboot'], { timeoutMs: 30000, signal: ctx.signal });
   return { partition: part, restoredFrom: stockPath };
 }
 
 module.exports = {
-  list, detail, fastbootRaw, adbShell,
+  list,
+  detail,
+  fastbootRaw,
+  adbShell,
   runners: {
     'fastboot.flash': runFastbootFlash,
     'fastboot.update': runFastbootUpdate,

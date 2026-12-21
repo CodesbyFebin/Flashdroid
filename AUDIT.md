@@ -11,13 +11,13 @@ shipped HTML exactly, apart from the closing tags).
 
 ## Verified claims (they hold)
 
-| Claim | Result |
-|---|---|
-| 17-device intelligence DB | 17 entries in `DEVICE_DB` |
-| 12-entry ROM catalog | 12 entries in `OSES` |
-| 8 self-audit probes pass | 8/8 pass headless (SHA-256 vector, ZIP central directory, sparse header, payload CrAU header, gate logic, simulation isolation, receipt chain, record adapter) |
-| Build is reproducible from the parts | yes, byte-identical apart from `</script></body></html>` |
-| Simulation/live separation is visible | amber stripe, watermark, SIMULATION-labelled receipts |
+| Claim                                 | Result                                                                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 17-device intelligence DB             | 17 entries in `DEVICE_DB`                                                                                                                                      |
+| 12-entry ROM catalog                  | 12 entries in `OSES`                                                                                                                                           |
+| 8 self-audit probes pass              | 8/8 pass headless (SHA-256 vector, ZIP central directory, sparse header, payload CrAU header, gate logic, simulation isolation, receipt chain, record adapter) |
+| Build is reproducible from the parts  | yes, byte-identical apart from `</script></body></html>`                                                                                                       |
+| Simulation/live separation is visible | amber stripe, watermark, SIMULATION-labelled receipts                                                                                                          |
 
 ## Critical
 
@@ -27,7 +27,7 @@ all client-side (`scripts/ff_06_gates.js`). One line in the devtools console —
 `flashBuffer('x.img', buf, 'boot', ()=>{})` — wrote to flash with no gate, no plan
 and no receipt. The "safety engine" was a UI state machine, not an enforcement
 point.
-*2.6:* gates, plans, tokens and the word moved to `server/lib/safety.js`; the page
+_2.6:_ gates, plans, tokens and the word moved to `server/lib/safety.js`; the page
 holds a session id and nothing else. A failing gate returns 409 before a token
 exists.
 
@@ -35,11 +35,11 @@ exists.
 `adbEnsureKey()` built the public key as `'androiddebugkey\0' + base64(SPKI) + '\0'`.
 ADB's AUTH protocol wants the 524-byte `RSAPublicKey` struct — `len`, `n0inv`,
 `n[64]` little-endian words, `rr[64]`, `exponent` — base64-encoded. On top of that
-`generateKey(..., extractable=false, ...)` makes the *public* key non-extractable,
+`generateKey(..., extractable=false, ...)` makes the _public_ key non-extractable,
 so `crypto.subtle.exportKey('spki', kp.publicKey)` throws before any of it matters.
 The README's headline feature ("this build signs the token with a locally generated
 RSA-2048 host key and runs a live shell") could not work.
-*2.6:* ADB runs on the host through real `adb`, which uses `~/.android/adbkey`
+_2.6:_ ADB runs on the host through real `adb`, which uses `~/.android/adbkey`
 correctly.
 
 **3. The AUTH flow never sent the public key.**
@@ -64,7 +64,7 @@ no section, no provider. "Android & iOS" was not what was delivered.
 Receipts were hashed in the page and stored in the same origin's `localStorage`.
 Anyone with devtools can rewrite history and recompute every hash, so
 "tamper-evident" only meant "tamper-evident if you do not open devtools".
-*2.6:* receipts are appended by the server to `data/receipts.jsonl` and verified by
+_2.6:_ receipts are appended by the server to `data/receipts.jsonl` and verified by
 recomputation; the test suite tampers with a record and confirms the chain reports
 the exact broken link.
 
@@ -84,7 +84,7 @@ A/B flashing required the user to queue `boot_a` and `boot_b` by hand.
 `modem` only (`PROTECTED=['persist','modem']`). `modemst1`, `modemst2`, `fsg`, `fsc`,
 `keystore`, `frp`, `efs`, `nvram`, `nvdata`, `sec` were all erasable — a single
 `erase:modemst1` destroys IMEI and calibration data.
-*2.6:* 19 protected names, enforced server-side, no override.
+_2.6:_ 19 protected names, enforced server-side, no override.
 
 **10. Samsung / EDL / sideload were guidance text.** The UI implied capability
 ("Odin slot validation", "sideload validation") that amounted to generating the
@@ -95,7 +95,7 @@ desktop command. Honest in places, misleading in others.
 **11. The battery gate had no real source.** In real mode the battery read `—`; the
 only way to pass was the manual slider on the Dashboard. The 30% floor was
 self-reported.
-*2.6:* battery comes from `dumpsys battery` over ADB or from `getvar battery-voltage`
+_2.6:_ battery comes from `dumpsys battery` over ADB or from `getvar battery-voltage`
 over fastboot (converted, labelled an estimate); when unreadable the operator must
 explicitly acknowledge it and the receipt records that.
 
@@ -144,29 +144,29 @@ to a limit that is stated in the UI. Evidence is the test suite, which now runs
 
 ## P2 — real sideload, OTA processing, backups
 
-| Was | Now |
-|---|---|
+| Was                                                 | Now                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `payload.bin` unreadable, "needs payload-dumper-go" | `server/lib/payload.js` parses the CrAU header and protobuf manifest itself, then extracts `REPLACE`, `ZERO`, `DISCARD`, `REPLACE_XZ` and `REPLACE_BZ` by random access — a 3 GB payload never enters memory. Every operation's `data_sha256_hash` is verified, and the finished image is checked against the manifest partition hash. |
-| delta payloads silently produced wrong images | refused by operation name with the reason ("incremental (delta) OTA … needs the exact source build") |
-| OTA metadata was advisory text | parsed server-side from `META-INF/com/android/metadata`; `pre-device`, `ota-downgrade`, `post-timestamp` and `android-info.txt board` are enforced by the **package gate** |
-| sideload had no package validation | the same gate runs before `adb sideload` |
-| sparse images were expanded in the page | `archive.expandSparse` in the server, used wherever a raw image is required |
+| delta payloads silently produced wrong images       | refused by operation name with the reason ("incremental (delta) OTA … needs the exact source build")                                                                                                                                                                                                                                   |
+| OTA metadata was advisory text                      | parsed server-side from `META-INF/com/android/metadata`; `pre-device`, `ota-downgrade`, `post-timestamp` and `android-info.txt board` are enforced by the **package gate**                                                                                                                                                             |
+| sideload had no package validation                  | the same gate runs before `adb sideload`                                                                                                                                                                                                                                                                                               |
+| sparse images were expanded in the page             | `archive.expandSparse` in the server, used wherever a raw image is required                                                                                                                                                                                                                                                            |
 
 ## P4 — Samsung and advanced rescue
 
-| Was | Now |
-|---|---|
+| Was                        | Now                                                                                                                                                                                                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Odin tab was guidance text | `samsung.odin-flash`: MD5 verified over the tar body (streaming, not in memory), tar unpacked (ustar prefix + GNU long names), `.lz4` images decompressed via `lz4`, images mapped to heimdall partition flags, device PIT read and cross-checked, then one heimdall session |
-| "no fake Samsung flashing" | the mapping and PIT check are shared with the inspector (`lib/package.js`), so what the UI shows is what gets flashed |
-| EDL was text only | `qualcomm.flash` / `qualcomm.reset` behind `FLASHDROID_ALLOW_EDL=1`, with loader + rawprogram/patch XML and the same gates |
+| "no fake Samsung flashing" | the mapping and PIT check are shared with the inspector (`lib/package.js`), so what the UI shows is what gets flashed                                                                                                                                                        |
+| EDL was text only          | `qualcomm.flash` / `qualcomm.reset` behind `FLASHDROID_ALLOW_EDL=1`, with loader + rawprogram/patch XML and the same gates                                                                                                                                                   |
 
 ## P1/P3 — transport and root workflows
 
-| Was | Now |
-|---|---|
-| Root Lab was simulation | stock image stored (upload or on-device dump), patched image flashed with the stock hash as the rollback reference, root verified over `su -c id`, stock restore for unroot. An image identical to stock is refused. |
-| battery only checked at plan time | re-read at execution; a device that dropped below 30% is refused before the command runs |
-| image size never compared with the partition | **capacity gate**: `partition-size:<part>` vs file size, and logical partitions refused outside fastbootd |
+| Was                                          | Now                                                                                                                                                                                                                  |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root Lab was simulation                      | stock image stored (upload or on-device dump), patched image flashed with the stock hash as the rollback reference, root verified over `su -c id`, stock restore for unroot. An image identical to stock is refused. |
+| battery only checked at plan time            | re-read at execution; a device that dropped below 30% is refused before the command runs                                                                                                                             |
+| image size never compared with the partition | **capacity gate**: `partition-size:<part>` vs file size, and logical partitions refused outside fastbootd                                                                                                            |
 
 ## Gates now enforced on the server
 
@@ -262,7 +262,6 @@ package lab 12, plus the unchanged 21 unit and 80 API/stack assertions.
 
 Still not verified here: real hardware. Everything runs against `tests/fakebin`.
 
-
 ---
 
 # 3.4 — Recovery+, Jailbreak, Privacy, Diagnostics, Toolbox
@@ -299,7 +298,7 @@ health" from a hash of the device id. That is a fabricated number; this build re
 the health code Android actually exposes and says so.
 
 **Toolbox** — SHA-256 hasher (text + file), IMEI Luhn validator, hex viewer, scrcpy
-command builder with host tool detection, and a scorecard that lists what is *not*
+command builder with host tool detection, and a scorecard that lists what is _not_
 built so it cannot lie.
 
 **Not ported from v4.0.0**: App Manager (pm list/disable UI), a File Transfer browser
@@ -309,7 +308,6 @@ NOT BUILT rather than being faked.
 
 Tests: 21 unit + 80 stack + 15 smoke + 12 flash + 12 package + **43 suites** = 183
 assertions, all passing.
-
 
 ---
 

@@ -29,19 +29,66 @@ function parseOtaMetadata(text) {
 
 function partitionFromName(name) {
   const base = path.basename(name).replace(/\.(img|lz4|gz|xz|bin)(\.\w+)?$/i, '');
-  const known = ['boot', 'init_boot', 'vendor_boot', 'recovery', 'dtbo', 'vbmeta', 'vbmeta_system', 'super', 'system', 'vendor', 'product', 'odm', 'system_ext', 'userdata', 'cache', 'metadata', 'modem', 'persist', 'xbl', 'abl', 'tz', 'hyp', 'keymaster', 'devcfg', 'dsp', 'aop', 'featenabler', 'qupfw', 'uefisecapp', 'logfs', 'mdm1m9kefs1'];
-  const hit = known.find((k) => base === k || base.startsWith(k + '_') || base.startsWith(k + '-') || base.startsWith(k + '.'));
+  const known = [
+    'boot',
+    'init_boot',
+    'vendor_boot',
+    'recovery',
+    'dtbo',
+    'vbmeta',
+    'vbmeta_system',
+    'super',
+    'system',
+    'vendor',
+    'product',
+    'odm',
+    'system_ext',
+    'userdata',
+    'cache',
+    'metadata',
+    'modem',
+    'persist',
+    'xbl',
+    'abl',
+    'tz',
+    'hyp',
+    'keymaster',
+    'devcfg',
+    'dsp',
+    'aop',
+    'featenabler',
+    'qupfw',
+    'uefisecapp',
+    'logfs',
+    'mdm1m9kefs1',
+  ];
+  const hit = known.find(
+    (k) => base === k || base.startsWith(k + '_') || base.startsWith(k + '-') || base.startsWith(k + '.'),
+  );
   return hit || base;
 }
 
 /* Inner image name → heimdall partition flag (Samsung AP tars). */
 const AP_MAP = [
-  [/^boot\.img/i, 'BOOT'], [/^recovery\.img/i, 'RECOVERY'], [/^vbmeta(_system)?\.img/i, 'VBMETA'],
-  [/^super\.img/i, 'SUPER'], [/^system\.img/i, 'SYSTEM'], [/^vendor\.img/i, 'VENDOR'],
-  [/^product\.img/i, 'PRODUCT'], [/^odm\.img/i, 'ODM'], [/^dtbo\.img/i, 'DTBO'],
-  [/^modem\.bin/i, 'MODEM'], [/^cache\.img/i, 'CACHE'], [/^userdata\.img/i, 'USERDATA'],
-  [/^bootloader\.bin/i, 'BOOTLOADER'], [/^sboot\.bin/i, 'BOOTLOADER'], [/^abl\.elf/i, 'ABL'],
-  [/^tz\.mbn/i, 'TZ'], [/^xbl\.elf/i, 'XBL'], [/^hyp\.mbn/i, 'HYP'], [/^keymaster\.mbn/i, 'KEYMASTER'],
+  [/^boot\.img/i, 'BOOT'],
+  [/^recovery\.img/i, 'RECOVERY'],
+  [/^vbmeta(_system)?\.img/i, 'VBMETA'],
+  [/^super\.img/i, 'SUPER'],
+  [/^system\.img/i, 'SYSTEM'],
+  [/^vendor\.img/i, 'VENDOR'],
+  [/^product\.img/i, 'PRODUCT'],
+  [/^odm\.img/i, 'ODM'],
+  [/^dtbo\.img/i, 'DTBO'],
+  [/^modem\.bin/i, 'MODEM'],
+  [/^cache\.img/i, 'CACHE'],
+  [/^userdata\.img/i, 'USERDATA'],
+  [/^bootloader\.bin/i, 'BOOTLOADER'],
+  [/^sboot\.bin/i, 'BOOTLOADER'],
+  [/^abl\.elf/i, 'ABL'],
+  [/^tz\.mbn/i, 'TZ'],
+  [/^xbl\.elf/i, 'XBL'],
+  [/^hyp\.mbn/i, 'HYP'],
+  [/^keymaster\.mbn/i, 'KEYMASTER'],
 ];
 function apPartitionFor(name) {
   const base = path.basename(name);
@@ -81,14 +128,21 @@ async function inspectFile(filePath, { name = path.basename(filePath) } = {}) {
     else out.warnings.push('MD5 ' + (md5.reason || 'mismatch — package is corrupt or was modified'));
     try {
       const entries = archive.readTarFromFile(filePath, md5.bodyEnd || st.size);
-      out.partitions = entries.filter((e) => /\.(img|lz4|bin|elf)$/i.test(e.name)).map((e) => ({
-        name: e.name, partition: partitionFromName(e.name), odinSlot: odinSlot(e.name) || apPartitionFor(e.name), size: e.size,
-      }));
+      out.partitions = entries
+        .filter((e) => /\.(img|lz4|bin|elf)$/i.test(e.name))
+        .map((e) => ({
+          name: e.name,
+          partition: partitionFromName(e.name),
+          odinSlot: odinSlot(e.name) || apPartitionFor(e.name),
+          size: e.size,
+        }));
       if (!out.partitions.length) out.warnings.push('no flashable images found inside the tar');
       const slots = [...new Set(out.partitions.map((p) => p.odinSlot).filter(Boolean))];
       out.odinSlots = slots;
-      if (out.partitions.some((p) => /^home_csc/i.test(path.basename(p.name)))) out.notes.push('HOME_CSC detected — keeps user data');
-      if (out.partitions.some((p) => /^csc/i.test(path.basename(p.name)) && !/home_csc/i.test(path.basename(p.name)))) out.warnings.push('CSC (not HOME_CSC) wipes user data — expected for a clean install');
+      if (out.partitions.some((p) => /^home_csc/i.test(path.basename(p.name))))
+        out.notes.push('HOME_CSC detected — keeps user data');
+      if (out.partitions.some((p) => /^csc/i.test(path.basename(p.name)) && !/home_csc/i.test(path.basename(p.name))))
+        out.warnings.push('CSC (not HOME_CSC) wipes user data — expected for a clean install');
     } catch (e) {
       out.warnings.push('tar parse failed: ' + e.message);
     }
@@ -98,7 +152,9 @@ async function inspectFile(filePath, { name = path.basename(filePath) } = {}) {
   /* ZIP: OTA payload, factory image or fastboot package. */
   if (lower.endsWith('.zip') || lower.endsWith('.apk')) {
     let entries = [];
-    try { entries = archive.readZipEntriesFromFile(filePath); } catch (e) {
+    try {
+      entries = archive.readZipEntriesFromFile(filePath);
+    } catch (e) {
       out.kind = 'unknown-zip';
       out.warnings.push('ZIP central directory unreadable: ' + e.message);
       return out;
@@ -109,9 +165,13 @@ async function inspectFile(filePath, { name = path.basename(filePath) } = {}) {
     if (metaEntry) {
       try {
         out.ota = parseOtaMetadata(archive.extractZipEntryFromFile(filePath, metaEntry).toString('utf8'));
-        out.notes.push(`OTA metadata: pre-device=${out.ota.preDevice || '?'} · post-build=${out.ota.postBuild || '?'} · downgrade=${out.ota.downgrade}`);
+        out.notes.push(
+          `OTA metadata: pre-device=${out.ota.preDevice || '?'} · post-build=${out.ota.postBuild || '?'} · downgrade=${out.ota.downgrade}`,
+        );
         if (out.ota.downgrade === 'yes') out.warnings.push('OTA is flagged ota-downgrade=yes — anti-rollback risk');
-      } catch (e) { out.warnings.push('OTA metadata unreadable: ' + e.message); }
+      } catch (e) {
+        out.warnings.push('OTA metadata unreadable: ' + e.message);
+      }
     }
     const payloadEntry = names.find((n) => /(^|\/)payload\.bin$/.test(n));
     if (payloadEntry) {
@@ -122,10 +182,20 @@ async function inspectFile(filePath, { name = path.basename(filePath) } = {}) {
         const p = payload.parsePayload(tmp);
         out.payloadPath = tmp;
         out.blockSize = p.blockSize;
-        out.partitions = p.partitions.map((x) => ({ name: x.name, partition: x.name, size: x.size, operations: x.ops.length }));
+        out.partitions = p.partitions.map((x) => ({
+          name: x.name,
+          partition: x.name,
+          size: x.size,
+          operations: x.ops.length,
+        }));
         const delta = p.partitions.flatMap((x) => x.ops).filter((o) => ![0, 1, 6, 7, 8].includes(o.type));
-        if (delta.length) out.warnings.push(`payload contains ${delta.length} delta operation(s) — this is an incremental OTA; a full OTA package is required`);
-        out.notes.push(`payload: ${p.partitions.length} partitions · block size ${p.blockSize} · minor version ${p.minorVersion}`);
+        if (delta.length)
+          out.warnings.push(
+            `payload contains ${delta.length} delta operation(s) — this is an incremental OTA; a full OTA package is required`,
+          );
+        out.notes.push(
+          `payload: ${p.partitions.length} partitions · block size ${p.blockSize} · minor version ${p.minorVersion}`,
+        );
       } catch (e) {
         out.warnings.push('payload.bin present but unreadable: ' + e.message);
       }
@@ -137,11 +207,18 @@ async function inspectFile(filePath, { name = path.basename(filePath) } = {}) {
       out.notes.push(`fastboot package (android-info.txt + ${imgs.length} images) — flashable with fastboot update`);
       out.partitions = imgs.map((n) => ({ name: n, partition: partitionFromName(n) }));
       try {
-        const info = archive.extractZipEntryFromFile(filePath, names.find((n) => /android-info\.txt$/.test(n))).toString('utf8');
+        const info = archive
+          .extractZipEntryFromFile(
+            filePath,
+            names.find((n) => /android-info\.txt$/.test(n)),
+          )
+          .toString('utf8');
         out.androidInfo = info.slice(0, 2000);
         const board = (info.match(/^board=(.+)$/m) || [])[1];
         if (board) out.board = board.trim();
-      } catch { /* optional */ }
+      } catch {
+        /* optional */
+      }
       return out;
     }
     if (imgs.length) {
@@ -164,7 +241,14 @@ async function inspectFile(filePath, { name = path.basename(filePath) } = {}) {
     const info = archive.sparseInfo(h.length >= 28 ? h : Buffer.concat([h, Buffer.alloc(28 - h.length)]));
     out.kind = 'sparse-image';
     out.partition = partitionFromName(name);
-    out.sparse = info ? { blockSize: info.blockSize, totalBlocks: info.totalBlocks, chunks: info.totalChunks, outputSize: info.outputSize } : null;
+    out.sparse = info
+      ? {
+          blockSize: info.blockSize,
+          totalBlocks: info.totalBlocks,
+          chunks: info.totalChunks,
+          outputSize: info.outputSize,
+        }
+      : null;
     out.notes.push(`Android sparse image · expands to ${info ? (info.outputSize / 1024 / 1024).toFixed(1) : '?'} MB`);
     out.partitions = [{ name, partition: out.partition, size: info ? info.outputSize : st.size }];
     return out;
@@ -172,7 +256,12 @@ async function inspectFile(filePath, { name = path.basename(filePath) } = {}) {
   if (h.toString('latin1', 0, 4) === 'CrAU') {
     out.kind = 'payload';
     const p = payload.parsePayload(filePath);
-    out.partitions = p.partitions.map((x) => ({ name: x.name, partition: x.name, size: x.size, operations: x.ops.length }));
+    out.partitions = p.partitions.map((x) => ({
+      name: x.name,
+      partition: x.name,
+      size: x.size,
+      operations: x.ops.length,
+    }));
     out.notes.push(`bare payload.bin · ${p.partitions.length} partitions`);
     return out;
   }

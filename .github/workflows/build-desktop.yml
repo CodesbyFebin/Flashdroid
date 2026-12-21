@@ -3,7 +3,7 @@ name: Build Flashdroid Desktop
 on:
   push:
     tags: ['v*']
-    branches: ['main']      # a normal push also builds the launcher ZIPs + installers
+    branches: ['main'] # a normal push also builds the launcher ZIPs + installers
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/CodesbyFebin/Flashdroid/security/advisories/new
+    about: Report privately. Do not open a public issue for a security problem.
+  - name: Question or troubleshooting
+    url: https://github.com/CodesbyFebin/Flashdroid/discussions
+    about: Ask here before filing a bug — most "device not detected" cases are drivers.
+  - name: Build & install help
+    url: https://github.com/CodesbyFebin/Flashdroid/blob/main/desktop/BUILD.md
+    about: Launchers, Electron installers, signing and checksums.

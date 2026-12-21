@@ -43,9 +43,7 @@ for (const f of ORDER) {
 }
 html += '\n</script>\n</body>\n</html>\n';
 
-html = html
-  .replaceAll('__FF_BUILD__', build)
-  .replaceAll('__FF_VERSION__', version);
+html = html.replaceAll('__FF_BUILD__', build).replaceAll('__FF_VERSION__', version);
 
 fs.mkdirSync(DIST, { recursive: true });
 fs.writeFileSync(OUT, html);

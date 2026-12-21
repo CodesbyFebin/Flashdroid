@@ -12,7 +12,7 @@ Three ways to get them, cheapest first.
 `.github/workflows/build-desktop.yml` builds all three on their own runners.
 
 - **On a tag**: pushing `v*` builds everything and attaches it to that release.
-- **By hand**: Actions → *Build Flashdroid Desktop* → **Run workflow**.
+- **By hand**: Actions → _Build Flashdroid Desktop_ → **Run workflow**.
 
 Artifacts appear on the run page; on a tag they are also attached to the release.
 
@@ -46,11 +46,11 @@ npm run dist:linux                    # or dist:win / dist:mac
 
 Output lands in `desktop/dist-native/`:
 
-| command | produces |
-|---|---|
-| `npm run dist:win` | `FLASHDROID Setup 4.1.0.exe` (NSIS) + `FLASHDROID 4.1.0.exe` (portable) |
-| `npm run dist:mac` | `FLASHDROID-4.1.0.dmg` |
-| `npm run dist:linux` | `FLASHDROID-4.1.0.AppImage` + `flashdroid_4.1.0_amd64.deb` |
+| command              | produces                                                                |
+| -------------------- | ----------------------------------------------------------------------- |
+| `npm run dist:win`   | `FLASHDROID Setup 4.1.0.exe` (NSIS) + `FLASHDROID 4.1.0.exe` (portable) |
+| `npm run dist:mac`   | `FLASHDROID-4.1.0.dmg`                                                  |
+| `npm run dist:linux` | `FLASHDROID-4.1.0.AppImage` + `flashdroid_4.1.0_amd64.deb`              |
 
 Linux needs `libarchive-tools`/`fakeroot` for the `.deb` target on some distros
 (`sudo apt install fakeroot`).
@@ -100,8 +100,8 @@ let the GitHub Actions runner do it, or mirror the binary and point
 
 The builds are **unsigned**. Expect:
 
-- **Windows** — SmartScreen: *More info → Run anyway*.
-- **macOS** — Gatekeeper: right-click the app → *Open*, or
+- **Windows** — SmartScreen: _More info → Run anyway_.
+- **macOS** — Gatekeeper: right-click the app → _Open_, or
   `xattr -dr com.apple.quarantine /Applications/FLASHDROID.app`.
 
 To sign properly you need an Authenticode certificate (Windows) and an Apple Developer
