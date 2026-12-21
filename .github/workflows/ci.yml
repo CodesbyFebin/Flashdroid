@@ -81,17 +81,30 @@ jobs:
       - run: cd web-app && npm ci --no-audit --no-fund
 
       - name: Install Chromium
-        run: sudo apt-get update && sudo apt-get install -y chromium-browser || sudo apt-get install -y chromium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y chromium || sudo apt-get install -y chromium-browser
+
+      - name: Locate Chromium
+        run: |
+          for b in chromium chromium-browser google-chrome google-chrome-stable; do
+            p=$(command -v "$b" || true)
+            if [ -n "$p" ]; then echo "PUPPETEER_EXECUTABLE_PATH=$p" >> "$GITHUB_ENV"; echo "using $p"; break; fi
+          done
 
       - name: Build both UIs
         run: npm run build
 
       - name: Browser flows
-        env:
-          PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium-browser
-        run: |
-          npm run test:ui
-        continue-on-error: false
+        run: npm run test:ui
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: artifacts/
+          if-no-files-found: ignore
 
   docker:
     name: docker image builds

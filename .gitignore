@@ -2,3 +2,4 @@
 node_modules/
 web/dist/.check.js
 web-app/node_modules/
+artifacts/
