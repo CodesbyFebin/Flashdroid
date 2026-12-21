@@ -34,6 +34,9 @@ with `SHA256SUMS.txt`. Links posted in chats or file-sharing CDNs expire — use
 | `Flashdroid-AllOS-*.zip` | all of the above + Electron project + source | — |
 | `.exe` / `.dmg` / `.AppImage` / `.deb` | native installers built by CI | nothing (bundles its runtime) |
 
+Building the installers yourself — or why cross-building fails — is in
+[`desktop/BUILD.md`](desktop/BUILD.md).
+
 The launcher ZIPs start the backend with the Node already on your machine and open the
 UI in a Chrome/Edge app window. The native installers (Electron) bundle their own Node,
 so they need nothing installed. All builds are unsigned: SmartScreen and Gatekeeper will
