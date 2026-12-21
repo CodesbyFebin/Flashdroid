@@ -29,6 +29,7 @@ node server/index.js         # http://127.0.0.1:8756
 ## Before you push
 
 ```bash
+npm run setup     # once: installs root + web-app dependencies from the lockfiles
 npm run ci        # lint + typecheck + unit + stack tests
 npm run test:ui   # browser flows (needs Chromium; see tests/ui-*.mjs)
 ```

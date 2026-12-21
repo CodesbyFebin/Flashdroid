@@ -8,6 +8,7 @@
     "node": ">=18"
   },
   "scripts": {
+    "setup": "npm ci && cd web-app && npm ci",
     "start": "node server/index.js",
     "dev": "node server/index.js",
     "build": "npm run build:ui && npm run build:legacy",
