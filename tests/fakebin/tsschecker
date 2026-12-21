@@ -1,0 +1,7 @@
+#!/bin/bash
+# fake tsschecker: writes a blob file into -o dir
+out=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; *) shift;; esac; done
+[ -n "$out" ] && mkdir -p "$out" && echo "FAKE-SHSH-BLOB" > "$out/fake.shsh2"
+echo "Saving shsh2 blob to $out"
+exit 0

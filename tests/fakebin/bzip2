@@ -1,0 +1,6 @@
+#!/bin/bash
+python3 -c "
+import sys,bz2
+data=sys.stdin.buffer.read()
+sys.stdout.buffer.write(bz2.decompress(data))
+"

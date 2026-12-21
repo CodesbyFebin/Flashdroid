@@ -1,0 +1,20 @@
+{
+  "name": "flashdroid-fullstack",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Flashdroid 2.6 \u2014 full-stack Android + iOS flashing and repair suite (local backend, real adb/fastboot/idevicerestore)",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "build": "node scripts/build-web.mjs && cd web-app && npm run build",
+  "build:legacy": "node scripts/build-web.mjs",
+  "build:ui": "cd web-app && npm run build",
+    "test": "node tests/units.mjs && node tests/e2e.mjs",
+    "test:ui": "node tests/ui-flash.mjs && node tests/ui-package.mjs && node tests/ui-smoke.mjs",
+    "check": "node --check server/index.js && node scripts/build-web.mjs"
+  },
+  "dependencies": {}
+}

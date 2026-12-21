@@ -1,0 +1,11 @@
+#!/bin/bash
+case "$1" in
+  detect) echo "Device detected";;
+  print-pit)
+    for p in BOOT BOOTLOADER MODEM VBMETA SUPER SYSTEM VENDOR RECOVERY CACHE USERDATA DTBO; do
+      echo "Partition Name: $p"
+    done
+    echo "PIT file read: 11 partitions";;
+  flash) echo "Flashing: 100%";;
+esac
+exit 0

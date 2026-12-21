@@ -1,0 +1,7 @@
+#!/bin/bash
+# Test stand-in for xz: decompresses with python3's lzma module.
+python3 -c "
+import sys,lzma
+data=sys.stdin.buffer.read()
+sys.stdout.buffer.write(lzma.decompress(data, format=lzma.FORMAT_XZ))
+"

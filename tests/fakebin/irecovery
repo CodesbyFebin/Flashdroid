@@ -1,0 +1,14 @@
+#!/bin/bash
+if [ "$1" = "-q" ]; then
+  cat <<'TXT'
+MODE: Recovery
+PRODUCT: iPhone12,1
+MODEL: iPhone 11
+ECID: 1234567890123456
+CPID: 8030
+BDID: 22
+TXT
+  exit 0
+fi
+if [ "$1" = "-n" ]; then echo "rebooting to normal mode"; exit 0; fi
+echo "irecovery: done"

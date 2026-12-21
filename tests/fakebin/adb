@@ -1,0 +1,35 @@
+#!/bin/bash
+source "$(dirname "$0")/_common.sh"
+args=("$@")
+if [ "${args[0]}" = "devices" ]; then
+  echo "List of devices attached"
+  echo -e "FAKEADB123\tdevice product:panther model:Pixel_7 device:panther transport_id:1"
+  echo -e "FAKEUNAUTH9\tunauthorized"
+  exit 0
+fi
+if [ "${args[0]}" = "version" ]; then echo "Android Debug Bridge version 1.0.41"; exit 0; fi
+# drop -s SERIAL
+if [ "${args[0]}" = "-s" ]; then args=("${args[@]:2}"); fi
+cmd="${args[*]}"
+case "$cmd" in
+  "sideload "*) echo "serving: '${args[1]}'"; echo "Total xfer: 1.00x"; exit 0;;
+  "push "*) echo "1 file pushed"; exit 0;;
+  "pull "*) echo "1 file pulled"; exit 0;;
+  "reboot"*) echo "rebooting"; exit 0;;
+esac
+# shell commands
+if [ "${args[0]}" = "shell" ]; then
+  sh_cmd="${args[*]:1}"
+  case "$sh_cmd" in
+    *"getprop ro.product.device"*"dumpsys battery"*)
+      printf 'panther\nPixel 7\n15\n_a\ngreen\n2025-11-05\nAP2A.240905.003\n-\n  level: 87\nFAKEADB123\n'; exit 0;;
+    "id") echo "uid=2000(shell) gid=2000(shell) groups=2000(shell)"; exit 0;;
+    "getprop ro.product.device") echo "panther"; exit 0;;
+    "pm uninstall"*) echo "Success"; exit 0;;
+    "pm install-existing"*) echo "Package ${args[-1]} installed for user: 0"; exit 0;;
+    *"getprop"*) echo ""; exit 0;;
+    *) echo "(fake adb shell) $sh_cmd"; exit 0;;
+  esac
+fi
+echo "adb: unknown command: $*" >&2
+exit 1

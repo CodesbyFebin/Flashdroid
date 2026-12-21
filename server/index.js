@@ -1,0 +1,141 @@
+'use strict';
+/* Flashdroid 2.6 — local backend.
+   Binds to 127.0.0.1 by default: the USB stack it drives is this machine's. */
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const { sendJson, sendText, Hub, createRouter, parseUrl } = require('./lib/http');
+const api = require('./lib/api');
+const jobs = require('./lib/jobs');
+const store = require('./lib/store');
+const tools = require('./lib/tools');
+
+const PORT = Number(process.env.PORT || 8756);
+const HOST = process.env.HOST || '127.0.0.1';
+const DIST = path.join(__dirname, '..', 'web', 'dist');          /* legacy single-file build */
+const APP = path.join(__dirname, '..', 'web-app', 'dist');        /* React app (v3) */
+const TOKEN = process.env.FLASHDROID_TOKEN || '';
+const REQUIRE_HEADER = process.env.FLASHDROID_RELAX_CSRF !== '1';
+
+store.ensureDirs();
+const hub = new Hub();
+jobs.bindHub(hub);
+
+const router = createRouter();
+api.routes(router);
+
+/* ---------- SSE ---------- */
+router.get('/api/events', (req, res) => {
+  hub.attach(req, res);
+});
+
+/* ---------- static UI ---------- */
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+
+function sendFile(res, file) {
+  const body = fs.readFileSync(file);
+  res.writeHead(200, {
+    'content-type': MIME[path.extname(file)] || 'application/octet-stream',
+    'content-length': body.length,
+    'cache-control': 'no-store',
+  });
+  res.end(body);
+}
+
+function serveStatic(req, res, pathname) {
+  /* The React app is the UI. /legacy keeps the single-file 2.8 build reachable. */
+  if (pathname === '/legacy' || pathname === '/legacy/') {
+    const legacy = path.join(DIST, 'flashdroid-legacy-4.0.html');
+    if (!fs.existsSync(legacy)) return sendText(res, 404, 'legacy UI not built — run: npm run build');
+    return sendFile(res, legacy);
+  }
+  const root = pathname.startsWith('/assets/') ? APP : APP;
+  const rel = pathname === '/' ? 'index.html' : pathname;
+  const file = path.join(root, path.normalize(rel).replace(/^([/\\])+/, ''));
+  if (!file.startsWith(root)) return sendText(res, 403, 'forbidden');
+  if (fs.existsSync(file) && fs.statSync(file).isFile()) return sendFile(res, file);
+  /* SPA fallback for client routes */
+  const index = path.join(APP, 'index.html');
+  if (fs.existsSync(index)) return sendFile(res, index);
+  return sendText(res, 404, 'UI not built yet — run: npm run build');
+}
+
+/* ---------- request handling ---------- */
+const MUTATING = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
+
+const server = http.createServer(async (req, res) => {
+  const url = parseUrl(req);
+  const pathname = url.pathname;
+
+  if (MUTATING.has(req.method)) {
+    /* Local-tool guard: a mutating call must come from our own page, and carry
+       the token when one is configured. Blocks a random web page from driving
+       the flashing API through the user's browser. */
+    const origin = req.headers.origin;
+    if (origin && !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(origin)) {
+      return sendJson(res, 403, { ok: false, error: 'cross-origin request refused' });
+    }
+    if (REQUIRE_HEADER && req.headers['x-flashdroid'] !== '1') {
+      return sendJson(res, 403, { ok: false, error: 'missing x-flashdroid header — this API only accepts calls from the Flashdroid UI or a client that sets it' });
+    }
+    if (TOKEN && req.headers['x-flashdroid-token'] !== TOKEN) {
+      return sendJson(res, 401, { ok: false, error: 'invalid or missing FLASHDROID_TOKEN' });
+    }
+  }
+
+  if (pathname.startsWith('/api/')) {
+    const hit = router.match(req.method, pathname);
+    if (!hit) return sendJson(res, 404, { ok: false, error: `no route for ${req.method} ${pathname}` });
+    try {
+      return await hit.handler(req, res, hit.params);
+    } catch (e) {
+      console.error('[server]', e);
+      if (!res.headersSent) sendJson(res, e.status || 500, { ok: false, error: e.message || String(e) });
+      else res.end();
+      return;
+    }
+  }
+
+  if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, pathname);
+  return sendText(res, 405, 'method not allowed');
+});
+
+/* ---------- device watcher ---------- */
+let lastSignature = '';
+async function pollDevices() {
+  try {
+    const d = await api.discover();
+    const flat = [...d.android, ...d.ios, ...d.samsung, ...d.qualcomm];
+    const sig = crypto.createHash('sha1').update(flat.map((x) => x.id + ':' + x.transport + ':' + (x.state || '')).join('|')).digest('hex');
+    if (sig !== lastSignature) {
+      lastSignature = sig;
+      hub.emit('devices', { devices: d, at: new Date().toISOString() });
+    }
+  } catch (e) {
+    hub.emit('log', { level: 'WARN', msg: 'device poll failed: ' + e.message });
+  }
+}
+
+server.listen(PORT, HOST, () => {
+  const missing = tools.allTools().filter((t) => !t.available);
+  console.log(`Flashdroid ${api.VERSION} (build ${api.BUILD}) listening on http://${HOST}:${PORT}`);
+  console.log(`data dir: ${store.DATA}`);
+  if (missing.length) {
+    console.log(`missing host tools (${missing.length}): ${missing.map((t) => t.id).join(', ')}`);
+    for (const t of missing) console.log(`  - ${t.id}: ${t.install}`);
+  }
+  if (!fs.existsSync(path.join(APP, 'index.html'))) {
+    console.log('React UI missing — run: npm run build (cd web-app && npm run build)');
+  }
+  if (!fs.existsSync(path.join(DIST, 'flashdroid-legacy-4.0.html'))) {
+    console.log('legacy single-file UI missing — run: npm run build');
+  }
+  pollDevices();
+  setInterval(pollDevices, 4000).unref();
+});
+
+process.on('SIGINT', () => { console.log('\nshutting down'); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 1500); });
+
+module.exports = server;

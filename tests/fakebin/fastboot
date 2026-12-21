@@ -1,0 +1,53 @@
+#!/bin/bash
+source "$(dirname "$0")/_common.sh"
+args=("$@")
+if [ "${args[0]}" = "devices" ]; then echo -e "FAKEFB456\tfastboot"; exit 0; fi
+if [ "${args[0]}" = "-s" ]; then args=("${args[@]:2}"); fi
+cmd="${args[0]}"
+case "$cmd" in
+  getvar|getvar:*)
+    v="${args[1]}"
+    [ "$cmd" = "getvar" ] || v="${cmd#getvar:}"
+    if [ "$v" = "all" ]; then
+      {
+        echo "(bootloader) product: panther"
+        echo "(bootloader) product-name: Pixel 7"
+        echo "(bootloader) unlocked: yes"
+        echo "(bootloader) current-slot: a"
+        echo "(bootloader) slot-count: 2"
+        echo "(bootloader) max-download-size: 0x10000000"
+        echo "(bootloader) is-userspace: no"
+        echo "(bootloader) version-bootloader: slider-1.2-1148"
+        echo "(bootloader) battery-voltage: 4200"
+        echo "(bootloader) partition-size:boot: 0x100000"
+        echo "(bootloader) partition-size:init_boot: 0x80000"
+        echo "(bootloader) partition-size:vbmeta: 0x10000"
+        echo "all: OKAY"
+      } >&2
+      exit 0
+    fi
+    case "$v" in
+      battery-voltage) echo "(bootloader) battery-voltage: 4200" >&2; echo "battery-voltage: OKAY" >&2;;
+      product) echo "(bootloader) product: panther" >&2; echo "product: OKAY" >&2;;
+      unlocked) echo "(bootloader) unlocked: yes" >&2; echo "unlocked: OKAY" >&2;;
+      *) echo "(bootloader) $v: " >&2; echo "$v: OKAY" >&2;;
+    esac
+    exit 0;;
+  flash)
+    part="${args[1]}"; file="${args[2]}"
+    echo "Sending '$part' ($(stat -c%s "$file" 2>/dev/null || echo 1024) KB)..." >&2
+    echo "OKAY [  0.042s]" >&2
+    echo "Writing '$part'..." >&2
+    echo "OKAY [  0.512s]" >&2
+    echo "Finished. Total time: 0.554s" >&2
+    exit 0;;
+  boot) echo "Sending 'boot.img'..." >&2; echo "OKAY" >&2; exit 0;;
+  update) echo "Sending 'boot.img'..." >&2; echo "OKAY" >&2; echo "Finished." >&2; exit 0;;
+  erase) echo "******** Did you mean to fastboot format this ext4 partition?" >&2; echo "Erasing '$1'..." >&2; echo "OKAY" >&2; exit 0;;
+  format*) echo "Creating filesystem..." >&2; echo "OKAY" >&2; exit 0;;
+  flashing) echo "OKAY [  0.010s]" >&2; echo "Finished." >&2; exit 0;;
+  --set-active=*) echo "Setting current slot to '$1'..." >&2; echo "OKAY" >&2; exit 0;;
+  reboot*) echo "rebooting into $cmd" >&2; exit 0;;
+  oem) echo "OKAY" >&2; exit 0;;
+  *) echo "fastboot: unknown option $cmd" >&2; exit 1;;
+esac

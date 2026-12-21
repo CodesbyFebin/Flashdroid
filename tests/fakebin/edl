@@ -1,0 +1,2 @@
+#!/bin/bash
+echo "Sahara mode detected"; echo "Writing: 100%"

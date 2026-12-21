@@ -1,0 +1,8 @@
+#!/bin/bash
+echo "Found device in Recovery mode"
+echo "Identified device as iPhone12,1"
+echo "Extracting BuildManifest from IPSW"
+echo "Requesting SHSH Blobs"
+for p in 10 25 40 55 70 85 95 100; do echo "Restoring [${p}%]"; sleep 0.05; done
+echo "Restore completed. Device rebooting."
+exit 0
