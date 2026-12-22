@@ -3,6 +3,7 @@
    typed FLASH → job → receipt chain. Fake USB toolchain, real server. */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
@@ -114,13 +115,30 @@ try {
   await sleep(400);
   const input = await page.$('[data-testid="queue-input"]');
   await input.uploadFile(IMG);
-  await sleep(900);
-  const queued = await text();
-  check(
-    'image queued with a local hash',
-    /boot\.img/.test(queued) && /sha256 [0-9a-f]{16}/.test(queued),
-    queued.slice(0, 200),
+  const expectedHash = createHash('sha256').update(fs.readFileSync(IMG)).digest('hex');
+  // Diagnose browser/runner file-access failures before the flash flow.
+  // Read the actual CDP-selected fixture, not a synthetic browser-side File.
+  const fixture = await input.evaluate(async (el) => {
+    try {
+      if (!window.isSecureContext || !crypto.subtle) throw new Error('WebCrypto unavailable');
+      const file = el.files?.[0];
+      if (!file) throw new Error('No file selected');
+      const bytes = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      return { hash: Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('') };
+    } catch (error) {
+      return { error: String(error) };
+    }
+  });
+  if (fixture.hash !== expectedHash)
+    throw new Error('Browser cannot read/hash the uploaded fixture: ' + JSON.stringify(fixture));
+  const displayedHash = expectedHash.slice(0, 16);
+  await page.waitForFunction(
+    (hash) => document.body.innerText.includes('sha256 ' + hash),
+    { timeout: 10000 },
+    displayedHash,
   );
+  check('image queued with a local hash', (await text()).includes('sha256 ' + displayedHash));
 
   await page.click('[data-testid="queue-flash"]');
   let asked = false;

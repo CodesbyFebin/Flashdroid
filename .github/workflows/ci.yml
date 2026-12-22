@@ -133,17 +133,32 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: cd web-app && npm ci --no-audit --no-fund
 
-      - name: Install Chromium
+      # Ubuntu's Chromium apt package can resolve to a confined snap. Its
+      # private /tmp prevents CDP from reading host fixture files.
+      - name: Locate or provision an unconfined Chromium-family browser
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y chromium || sudo apt-get install -y chromium-browser
-
-      - name: Locate Chromium
-        run: |
-          for b in chromium chromium-browser google-chrome google-chrome-stable; do
+          set -euo pipefail
+          browser=""
+          for b in google-chrome-stable google-chrome; do
             p=$(command -v "$b" || true)
-            if [ -n "$p" ]; then echo "PUPPETEER_EXECUTABLE_PATH=$p" >> "$GITHUB_ENV"; echo "using $p"; break; fi
+            if [ -n "$p" ]; then browser="$p"; break; fi
           done
+          if [ -z "$browser" ]; then
+            browser=$(node --input-type=module -e "
+              import { install, Browser } from '@puppeteer/browsers';
+              import { PUPPETEER_REVISIONS } from 'puppeteer-core';
+              const result = await install({
+                browser: Browser.CHROMEHEADLESSSHELL,
+                buildId: PUPPETEER_REVISIONS['chrome-headless-shell'],
+                cacheDir: process.env.RUNNER_TEMP + '/flashdroid-browser',
+              });
+              console.log(result.executablePath);
+            ")
+          fi
+          test -x "$browser"
+          "$browser" --version
+          echo "PUPPETEER_EXECUTABLE_PATH=$browser" >> "$GITHUB_ENV"
 
       - name: Build both UIs
         run: npm run build

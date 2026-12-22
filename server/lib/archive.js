@@ -12,7 +12,8 @@ const MAX_MEMBER = 8 * 1024 ** 3;
 function validateMember(entry, seen) {
   if (
     !entry.name ||
-    /^(?:[\/]|[A-Za-z]:)/.test(entry.name) ||
+    entry.name.startsWith('/') ||
+    /^[A-Za-z]:/.test(entry.name) ||
     entry.name.includes('\\') ||
     entry.name.includes('\0') ||
     entry.name.split('/').includes('..') ||
