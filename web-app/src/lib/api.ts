@@ -15,6 +15,7 @@ export type Health = {
   build: string;
   dataDir: string;
   edlEnabled: boolean;
+  watcher?: WatcherStatus | null;
   tools: Tool[];
   ready: Record<string, boolean>;
   missingTools: { id: string; purpose: string; install: string }[];
@@ -46,6 +47,42 @@ export type Device = {
 };
 
 export type Devices = { android: Device[]; ios: Device[]; samsung: Device[]; qualcomm: Device[] };
+
+/* What the operating system sees on the USB bus. Observation only: a row here never
+   authorises a device or starts a job. */
+export type UsbEntry = {
+  id: string;
+  kind: 'android' | 'android-bootloader' | 'apple' | 'edl' | 'hub' | 'other';
+  vendorId: string;
+  productId: string;
+  vendor: string;
+  name: string;
+  serial: string;
+  bus: string;
+  address: string;
+  speed: string;
+  source: string;
+  phoneLikely: boolean;
+};
+
+export type UsbEvent = {
+  type: 'usb-connected' | 'usb-disconnected';
+  at: string;
+  name: string;
+  kind: UsbEntry['kind'];
+  vendorId: string;
+  productId: string;
+  phoneLikely: boolean;
+};
+
+export type WatcherStatus = {
+  intervalMs: number;
+  scans: number;
+  lastScanAt: string | null;
+  usbSource: string | null;
+  usbError: string | null;
+  usbEntries: number;
+};
 
 export type Gate = { id: string; label: string; pass: boolean; detail: string; fix: string };
 
@@ -141,7 +178,8 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   health: () => req<Health>('/api/health'),
-  devices: () => req<{ devices: Devices; at: string }>('/api/devices?detail=1'),
+  devices: () => req<{ devices: Devices; usb?: UsbEntry[]; usbSource?: string; at: string }>('/api/devices?detail=1'),
+  usb: () => req<{ entries: UsbEntry[]; source: string; error: string | null; at: string }>('/api/usb'),
   device: (id: string) => req<{ device: Device }>(`/api/devices/${encodeURIComponent(id)}`),
   connect: (id: string) => req<{ device: Device }>('/api/connect', { method: 'POST', body: JSON.stringify({ id }) }),
   disconnect: () => req<{ ok: boolean }>('/api/disconnect', { method: 'POST', body: '{}' }),

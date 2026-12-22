@@ -120,6 +120,26 @@ Host tools are listed by the app itself, with the install command for your OS:
 
 Windows: run the backend in WSL2 with `usbipd` USB passthrough, or use the launcher ZIP.
 
+## Device discovery
+
+Two independent, read-only views of what is plugged in:
+
+| view | source | sees |
+|---|---|---|
+| **transports** | `adb devices`, `fastboot devices`, `idevice_id` | devices that can actually be operated on |
+| **USB inventory** | `system_profiler` (macOS), `lsusb`/sysfs (Linux), `Get-PnpDevice` (Windows) | everything on the bus, including a phone that has **not** authorised ADB |
+
+The watcher polls every 2 s and pushes a `devices` frame over SSE whenever a transport
+appears or disappears, or the OS reports a USB connect/disconnect. The UI updates live
+and logs `USB connected: Pixel 7 (18d1:4ee7)`; a phone on the bus with no transport
+shows `NOT AUTHORISED` with the reason, because authorising is the phone's decision.
+
+`GET /api/usb` returns the inventory alone; `GET /api/health` reports the watcher
+(`intervalMs`, `scans`, `lastScanAt`, `usbSource`). Tests and demos can point it at a
+fixture with `FLASHDROID_USB_FIXTURE=path/to/system_profiler.json`.
+
+**Discovery never authorises a device and never starts a job.** It is a view.
+
 ## The safety model
 
 1. **Upload first, hash on the server.** The browser's hash is never trusted.
@@ -218,8 +238,8 @@ npm run test:ui       # browser flows in Chromium
 npm run test:desktop  # the Electron shell's backend control, without Electron
 ```
 
-183 assertions: 21 unit, 80 API/job stack, 15 UI smoke, 12 flash flow, 12 package lab,
-43 suite tests. Coverage is ~79% of `server/` lines. The USB toolchain is faked by
+203 assertions: 21 unit, 80 API/job stack, 20 USB inventory, 15 UI smoke, 12 flash flow,
+12 package lab, 43 suite tests. Coverage is ~79% of `server/` lines. The USB toolchain is faked by
 `tests/fakebin`, which reproduces the argv/stdout contract of the real binaries — it
 proves the wiring, not a phone.
 

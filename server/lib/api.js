@@ -13,12 +13,17 @@ const android = require('./providers/android');
 const ios = require('./providers/ios');
 const samsung = require('./providers/samsung');
 const sim = require('./providers/sim');
+const usb = require('./usb');
 const pkgLib = require('./package');
 
 const VERSION = '4.1.0';
 const BUILD = new Date().toISOString().slice(0, 16).replace('T', ' ');
 
 const session = { device: null, at: null };
+const hooks = { watcher: null };
+function setWatcher(fn) {
+  hooks.watcher = fn;
+}
 
 const RUNNERS = { ...android.runners, ...ios.runners, ...samsung.runners, ...sim.runners };
 
@@ -38,6 +43,12 @@ async function discover({ detail = false } = {}) {
     samsung.listEdl().catch(() => []),
   ]);
   return { android: a, ios: i, samsung: s, qualcomm: q, sim: sim.list() };
+}
+
+/* OS-level view of the USB bus. Observation only — see server/lib/usb.js. */
+async function usbInventory() {
+  const inv = await usb.inventory();
+  return { entries: inv.entries, source: inv.source, error: inv.error || null, at: new Date().toISOString() };
 }
 
 async function resolveDevice(deviceId) {
@@ -76,6 +87,8 @@ function routes(router) {
         host: { platform: process.platform, node: process.version, cwd: process.cwd() },
         dataDir: store.DATA,
         edlEnabled: samsung.edlEnabled(),
+        /* the device watcher's own state: interval, last scan, which USB backend answered */
+        watcher: hooks.watcher ? hooks.watcher() : null,
         tools: list,
         ready: {
           android:
@@ -96,12 +109,30 @@ function routes(router) {
     wrap(async (req, res) => {
       const url = parseUrl(req);
       const detail = url.searchParams.get('detail') === '1';
-      const devices = await discover({ detail });
+      const [devices, inventory] = await Promise.all([discover({ detail }), usbInventory()]);
       sendJson(res, 200, {
         ok: true,
         devices,
+        /* what the OS sees, including phones that have not authorised adb yet */
+        usb: inventory.entries,
+        usbSource: inventory.source,
         session: session.device ? session.device.id : null,
         at: new Date().toISOString(),
+      });
+    }),
+  );
+
+  router.get(
+    '/api/usb',
+    wrap(async (req, res) => {
+      const inventory = await usbInventory();
+      sendJson(res, 200, {
+        ok: true,
+        entries: inventory.entries,
+        source: inventory.source,
+        error: inventory.error,
+        at: inventory.at,
+        note: 'Observation only: a row here never authorises a device or starts a job.',
       });
     }),
   );
@@ -512,4 +543,7 @@ function routes(router) {
   return router;
 }
 
-module.exports = { routes, discover, resolveDevice, session, VERSION, BUILD, RUNNERS, providerFor };
+module.exports = {
+  setWatcher,
+  usbInventory,
+  usbDiff: usb.diff, routes, discover, resolveDevice, session, VERSION, BUILD, RUNNERS, providerFor };
