@@ -25,10 +25,23 @@ import { fmtSize, hexSize, maskSerial } from '../lib/api';
 import { ROMS, PARTITION_LIST } from '../data/catalog';
 import { Card, CheckRow, Empty, Head, LiveDot, Logo, Pill, SegBar, Terminal } from '../components/ui';
 
+const sourceLabel = (src: string | null): string => {
+  if (!src) return 'the operating system';
+  if (src.startsWith('fixture')) return 'the test fixture';
+  if (src === 'system_profiler') return 'macOS system_profiler';
+  if (src === 'lsusb') return 'lsusb';
+  if (src === 'sysfs') return 'the Linux USB device tree';
+  if (src === 'pnp') return 'Windows device manager';
+  return src;
+};
+
 export const Dashboard: React.FC<{ go: (s: string) => void }> = ({ go }) => {
   const {
     device,
     devices,
+    usb,
+    usbSource,
+    live,
     connect,
     disconnect,
     refresh,
@@ -167,6 +180,64 @@ export const Dashboard: React.FC<{ go: (s: string) => void }> = ({ go }) => {
           </div>
         </Card>
 
+
+        <Card>
+          <Head
+            icon={<Usb size={13} />}
+            right={
+              <span className="flex items-center gap-1.5">
+                <Pill tone={usb.length ? 'green' : 'dim'}>{usb.length} ON BUS</Pill>
+                <Pill tone={live ? 'green' : 'amber'}>{live ? 'LIVE' : 'POLLING'}</Pill>
+              </span>
+            }
+          >
+            USB inventory
+          </Head>
+          <p className="mb-1.5 text-[10px] text-faint">
+            What {sourceLabel(usbSource)} reports on the USB bus — including a phone that has not authorised ADB yet.
+            This is observation only: it never authorises a device and never starts a job.
+          </p>
+          <div className="term-scroll max-h-[190px] overflow-auto" data-testid="usb-inventory">
+            {usb.length === 0 && (
+              <div className="py-2 text-[10.5px] text-faint">
+                Nothing on the bus. Plug a cable in and this updates within a couple of seconds.
+              </div>
+            )}
+            {usb.map((u) => {
+              const authorised =
+                devices.android.some((d) => d.serial && u.serial && d.serial === u.serial) ||
+                devices.ios.some((d) => d.udid && u.serial && d.udid === u.serial);
+              const needsAuth = u.phoneLikely && !authorised;
+              return (
+                <div
+                  key={u.id}
+                  className="flex items-center gap-2 border-b border-[rgba(45,255,143,.06)] py-1"
+                  data-testid="usb-row"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-[11px] text-[#e6fff1]">{u.name}</span>
+                      <Pill tone={u.kind === 'hub' || u.kind === 'other' ? 'dim' : 'green'}>{u.kind}</Pill>
+                      {needsAuth && <Pill tone="amber">NOT AUTHORISED</Pill>}
+                    </span>
+                    <span className="block truncate font-term text-[9px] text-faint">
+                      {u.vendorId}:{u.productId}
+                      {u.vendor ? ` · ${u.vendor}` : ''}
+                      {u.serial ? ` · ${maskSerial(u.serial)}` : ''}
+                      {u.bus ? ` · bus ${u.bus}` : ''}
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {usb.some((u) => u.phoneLikely && !devices.android.some((d) => d.serial && d.serial === u.serial)) && (
+            <p className="mt-1.5 text-[10px] text-amber">
+              A phone is on the bus but no transport can reach it. For ADB, accept the “Allow USB debugging” prompt on
+              the device — that authorisation is the phone's decision, not this app's.
+            </p>
+          )}
+        </Card>
         <Card>
           <Head
             icon={<ShieldCheck size={13} />}
