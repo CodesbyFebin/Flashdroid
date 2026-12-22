@@ -56,3 +56,7 @@ Node 24.24.0, isolated workspace, no attached phones and no installed Android or
 5. Native hardware qualification is separate from software tests. Do not advertise a universal flasher or 100/100 readiness. No provider credentials are invented. No automatic root, bootloader bypass, signing-key provisioning or unverified firmware downloads.
 
 No repository description/topics change is attempted here: the earlier audit reported administration permission denial. The user owns the integrated projects; the imported FlashForge notice retains the original licensing caveat for review. No third-party firmware or executable is bundled.
+
+## Hosted CI follow-up
+
+Initial PR #11 CI and CodeQL jobs stopped before validation because actions/checkout could not resolve the synthetic pull-request merge ref (git exit 128). CI and CodeQL now explicitly check out the immutable PR head SHA with read-only credentials. The checkout remediation must be verified on a subsequent actual run; this is not a green-check claim.

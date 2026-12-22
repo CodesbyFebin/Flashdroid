@@ -18,7 +18,12 @@ jobs:
     name: analyze (javascript-typescript)
     runs-on: ubuntu-latest
     steps:
+      # Test the immutable PR head instead of a transient synthetic merge ref.
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: github/codeql-action/init@v3
         with:
           languages: javascript-typescript
