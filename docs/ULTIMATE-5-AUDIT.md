@@ -60,3 +60,5 @@ No repository description/topics change is attempted here: the earlier audit rep
 ## Hosted CI follow-up
 
 Initial PR #11 CI and CodeQL jobs stopped before validation because actions/checkout could not resolve the synthetic pull-request merge ref (git exit 128). The first remediation explicitly checked out the PR head SHA; the runner interpreted the 64-character SHA as a branch/tag and again failed before validation. The second remediation resolves the named PR head ref with read-only credentials and asserts that git rev-parse HEAD equals the event head before validation. A subsequent hosted run must confirm checkout and validation; no green-check claim.
+
+Third hosted run reached the correct named branch, but git fetch reported `mismatched algorithms: client sha1; server sha256` (git exit 128). The workflows now select the Git initialization object format from the event head length (40/64) before checkout and retain exact revision verification. The actual hosted rerun remains the release gate.

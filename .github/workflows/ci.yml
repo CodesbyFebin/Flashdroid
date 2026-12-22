@@ -18,6 +18,16 @@ jobs:
     name: lint · typecheck · tests
     runs-on: ubuntu-latest
     steps:
+      - name: Match Git object format to event revision
+        shell: bash
+        env:
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case ${#EVENT_HEAD} in
+            64) echo 'GIT_DEFAULT_HASH=sha256' >> "$GITHUB_ENV" ;;
+            40) echo 'GIT_DEFAULT_HASH=sha1' >> "$GITHUB_ENV" ;;
+            *) echo 'Unrecognized Git object identifier'; exit 1 ;;
+          esac
       # Resolve the named PR head ref, then assert the exact event revision.
       - uses: actions/checkout@v4
         with:
@@ -88,6 +98,16 @@ jobs:
     name: browser tests
     runs-on: ubuntu-latest
     steps:
+      - name: Match Git object format to event revision
+        shell: bash
+        env:
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case ${#EVENT_HEAD} in
+            64) echo 'GIT_DEFAULT_HASH=sha256' >> "$GITHUB_ENV" ;;
+            40) echo 'GIT_DEFAULT_HASH=sha1' >> "$GITHUB_ENV" ;;
+            *) echo 'Unrecognized Git object identifier'; exit 1 ;;
+          esac
       # Resolve the named PR head ref, then assert the exact event revision.
       - uses: actions/checkout@v4
         with:
@@ -143,6 +163,16 @@ jobs:
     name: docker image builds
     runs-on: ubuntu-latest
     steps:
+      - name: Match Git object format to event revision
+        shell: bash
+        env:
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case ${#EVENT_HEAD} in
+            64) echo 'GIT_DEFAULT_HASH=sha256' >> "$GITHUB_ENV" ;;
+            40) echo 'GIT_DEFAULT_HASH=sha1' >> "$GITHUB_ENV" ;;
+            *) echo 'Unrecognized Git object identifier'; exit 1 ;;
+          esac
       # Resolve the named PR head ref, then assert the exact event revision.
       - uses: actions/checkout@v4
         with:
