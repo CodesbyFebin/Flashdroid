@@ -55,7 +55,7 @@ function makeZip(entries) {
     lh.writeUInt16LE(0, 6);
     lh.writeUInt16LE(8, 8);
     lh.writeUInt32LE(0, 10);
-    lh.writeUInt32LE(0, 14);
+    lh.writeUInt32LE(zlib.crc32(data), 14);
     lh.writeUInt32LE(comp.length, 18);
     lh.writeUInt32LE(data.length, 22);
     lh.writeUInt16LE(nameBuf.length, 26);
@@ -67,7 +67,7 @@ function makeZip(entries) {
     ch.writeUInt16LE(0, 8);
     ch.writeUInt16LE(8, 10);
     ch.writeUInt32LE(0, 12);
-    ch.writeUInt32LE(0, 16);
+    ch.writeUInt32LE(zlib.crc32(data), 16);
     ch.writeUInt32LE(comp.length, 20);
     ch.writeUInt32LE(data.length, 24);
     ch.writeUInt16LE(nameBuf.length, 28);
@@ -106,6 +106,7 @@ async function main() {
       PATH: FAKEBIN + path.delimiter + process.env.PATH,
       PORT: String(PORT),
       FLASHDROID_DATA: DATA,
+      FLASHDROID_ENABLE_EXPERIMENTAL_WRITES: '1',
       FAKE_STATE_DIR: path.join(DATA, 'fake-state'),
     },
     stdio: ['ignore', 'pipe', 'pipe'],

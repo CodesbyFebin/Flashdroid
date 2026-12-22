@@ -103,7 +103,7 @@ async function fastbootDetail(serial, signal) {
     codename: gv.product || '',
     model: gv['product-name'] || '',
     slot: (gv['current-slot'] || '').trim(),
-    unlocked: gv.unlocked ? /yes|true/i.test(gv.unlocked) : undefined,
+    unlocked: gv.unlocked ? /^(yes|true)$/i.test(gv.unlocked) : undefined,
     battery,
     batteryVoltage: mv || '',
     maxDownloadSize: gv['max-download-size'] || '',
@@ -488,6 +488,9 @@ async function runOtaFlash(job, ctx, file) {
       continue;
     }
     ctx.progress(52 + Math.round(((i + 1) / ordered.length) * 46), 'flashing ' + name);
+    if (!img.verified) throw new Error('Extracted image verification failed: ' + name);
+    if (require('../safety').PROTECTED_PARTITIONS.includes(name.toLowerCase().replace(/_[ab]$/, '')))
+      throw new Error('Protected OTA partition refused: ' + name);
     const res = await fastbootFlashFile(serial, name, img.path, ctx);
     if (!res.ok)
       throw new Error(`flashing ${name} failed: ${res.out.split(/\r?\n/).filter(Boolean).slice(-3).join(' | ')}`);

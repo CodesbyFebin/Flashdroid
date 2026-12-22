@@ -1,0 +1,2 @@
+# Distribution notice
+This upgrade is provided for the requesting project owner, with original source export preserved separately. The owner has not specified an open-source license; none is inferred or granted here. All optional third-party command-line tools, drivers, OS images and project materials retain their respective licenses. No binaries or firmware from those projects are distributed in this archive.

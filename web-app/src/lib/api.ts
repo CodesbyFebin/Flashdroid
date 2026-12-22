@@ -15,6 +15,8 @@ export type Health = {
   build: string;
   dataDir: string;
   edlEnabled: boolean;
+  experimentalWrites?: boolean;
+  trainingEnabled?: boolean;
   tools: Tool[];
   ready: Record<string, boolean>;
   missingTools: { id: string; purpose: string; install: string }[];
@@ -111,6 +113,15 @@ export type Pkg = {
 export type Consent = { checklist: boolean; backup: boolean; wipe: boolean; codenameConfirmed: string };
 
 const HEADERS: Record<string, string> = { 'x-flashdroid': '1' };
+// Import a manually supplied local-only session token from the fragment, never a query string.
+const localhost = ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname);
+if (localhost) {
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('fd-token');
+  if (token) {
+    HEADERS['x-flashdroid-token'] = token;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+}
 
 async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
@@ -140,7 +151,11 @@ async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  health: () => req<Health>('/api/health'),
+  health: async () => {
+    const h = await req<Health & { authenticationRequired?: boolean }>('/api/health');
+    if (h.authenticationRequired) throw new Error('Local API token required; reopen the authorized session URL.');
+    return h;
+  },
   devices: () => req<{ devices: Devices; at: string }>('/api/devices?detail=1'),
   device: (id: string) => req<{ device: Device }>(`/api/devices/${encodeURIComponent(id)}`),
   connect: (id: string) => req<{ device: Device }>('/api/connect', { method: 'POST', body: JSON.stringify({ id }) }),

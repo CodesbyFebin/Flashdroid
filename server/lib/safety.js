@@ -373,9 +373,29 @@ function gateCompatibility(op, device, params) {
         `codename mismatch: image/plan targets "${params.expectCodename}" but device is "${device.codename}"`,
       );
     }
+    if (
+      [
+        'fastboot.flash',
+        'fastboot.update',
+        'android.ota-flash',
+        'android.root-flash',
+        'android.unroot',
+        'fastboot.erase',
+        'fastboot.format',
+      ].includes(op.key) &&
+      device.unlocked !== true
+    )
+      problems.push('bootloader must explicitly report unlocked');
     if (params.antiRollback === 'older')
       problems.push('target firmware is older than the installed build (anti-rollback downgrade)');
-    if (params.partition && PROTECTED_PARTITIONS.includes(String(params.partition).toLowerCase())) {
+    if (
+      params.partition &&
+      PROTECTED_PARTITIONS.includes(
+        String(params.partition)
+          .toLowerCase()
+          .replace(/_[ab]$/, ''),
+      )
+    ) {
       problems.push(
         `partition "${params.partition}" is protected by design (persist/modem/keystore class) and cannot be written`,
       );
@@ -418,11 +438,22 @@ function gateSignatures(op, file, params) {
     'fastboot.flash',
     'fastboot.update',
     'fastboot.boot',
+    'android.ota-flash',
+    'android.root-flash',
     'adb.sideload',
     'ios.restore',
     'samsung.flash',
     'qualcomm.flash',
   ].includes(op.key);
+  if (needsFile && !file && !(op.key === 'ios.restore' && params.latest === true)) {
+    return {
+      id: 'signatures',
+      label: '3 · Signatures & hashes',
+      pass: false,
+      detail: 'Firmware artifact required.',
+      fix: 'Upload the reviewed artifact.',
+    };
+  }
   if (!needsFile || !file) {
     return {
       id: 'signatures',
@@ -587,7 +618,8 @@ function gateCapacity(op, device, params, file, pkg) {
           `${t.partition}: image is ${(t.size / 1048576).toFixed(1)} MB but the partition is ${(cap / 1048576).toFixed(1)} MB`,
         );
       }
-    } else if (LOGICAL_PARTITIONS.includes(t.partition) && !isUserspace) {
+    }
+    if (LOGICAL_PARTITIONS.includes(t.partition) && !isUserspace) {
       problems.push(
         `${t.partition} is a logical partition — reboot to fastbootd (is-userspace=yes) before flashing it`,
       );
@@ -595,7 +627,7 @@ function gateCapacity(op, device, params, file, pkg) {
   }
   if (!problems.length)
     notes.push(
-      `slot ${device.slot || '?'} · ${isUserspace ? 'fastbootd' : 'bootloader'} mode · ${targets.length} target(s) size-checked`,
+      `slot ${device.slot || '?'} · ${isUserspace ? 'fastbootd' : 'bootloader'} mode · ${targets.length} target(s) evaluated; unavailable sizes are not certified`,
     );
   return {
     id: 'capacity',
@@ -907,6 +939,7 @@ function createPlan({ kind, params = {}, device, file, consent = {}, operator = 
     id: planId,
     ...base,
     paramsDigest,
+    artifactSha256: file?.sha256 || null,
     params,
     createdAt: new Date().toISOString(),
     expiresAt: Date.now() + PLAN_TTL_MS,

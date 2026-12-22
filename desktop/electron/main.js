@@ -50,6 +50,9 @@ function createWindow() {
       sandbox: true,
     },
   });
+  win.webContents.on('will-navigate', (event, url) => {
+    if (new URL(url).origin !== baseUrl) event.preventDefault();
+  });
   win.loadURL(baseUrl);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url);

@@ -9,7 +9,7 @@ USB devices you plug in. That means the threat model is not a typical web app:
 - The server binds **127.0.0.1** only. Do not expose it on a LAN interface.
 - Anything that can talk to that port can start jobs. Mutating calls require the
   `x-flashdroid: 1` header and are rejected when the request's `Origin` is not the
-  server itself; set `FLASHDROID_TOKEN` to require a bearer token as well.
+  server itself; set `FLASHDROID_TOKEN` to require the private x-flashdroid-token header as well.
 - Jobs are gated server-side: six checks, a single-use plan token with a parameter
   digest and a 10-minute expiry, a typed confirmation word, and a hash-chained receipt.
   A request that skips the UI cannot skip those.
@@ -73,7 +73,11 @@ credited in the advisory unless you ask otherwise.
 ```bash
 # keep it loopback-only and require a token
 FLASHDROID_TOKEN=$(openssl rand -hex 24) node server/index.js
-# then: curl -H "x-flashdroid: 1" -H "authorization: Bearer $FLASHDROID_TOKEN" ...
+# then: curl -H "x-flashdroid: 1" -H "x-flashdroid-token: $FLASHDROID_TOKEN" ...
 ```
 
 Never run the backend as root, and never bind it to `0.0.0.0` on a shared network.
+
+## Ultimate 5.0 RC hardening
+
+Private APIs require a loopback Host header and exact same-origin browser requests. State-changing legacy jobs are off by default. Do not set the experimental-writes opt-in for devices with important data. The separate FlashForge companion requires its own private session and a signed reviewed manifest for its firmware writers. These mechanisms do not certify hardware compatibility, upstream firmware signatures, or recovery feasibility.

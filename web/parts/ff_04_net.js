@@ -95,6 +95,10 @@ async function loadRecords(){
 
 /* ================= backend client ================= */
 const FF_HDR={'x-flashdroid':'1'};
+if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)){
+ const t=new URLSearchParams(location.hash.slice(1)).get('fd-token');
+ if(t){FF_HDR['x-flashdroid-token']=t;history.replaceState(null,'',location.pathname+location.search);}
+}
 async function ffFetch(pathname,opts){
   opts=opts||{};
   const init={method:opts.method||'GET',headers:{...FF_HDR,...(opts.headers||{})},cache:'no-store'};
@@ -199,7 +203,7 @@ async function disconnectReal(){
 }
 
 function attachUsbListener(){
-  if(typeof EventSource==='undefined')return;
+  if(typeof EventSource==='undefined'||FF_HDR['x-flashdroid-token'])return;
   try{
     const es=new EventSource('/api/events');
     S.events=es;

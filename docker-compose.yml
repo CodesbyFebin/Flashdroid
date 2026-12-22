@@ -20,8 +20,10 @@ services:
     environment:
       PORT: '8756'
       HOST: '0.0.0.0' # inside the container; published on loopback only
+      FLASHDROID_ALLOW_CONTAINER_BIND: '1'
       FLASHDROID_ALLOW_EDL: '0'
-      # FLASHDROID_TOKEN: "change-me"    # then send: authorization: Bearer <token>
+      FLASHDROID_ENABLE_EXPERIMENTAL_WRITES: '0'
+      # FLASHDROID_TOKEN: "change-me"    # send x-flashdroid-token with API requests
     # group_add:
     #   - "plugdev"                      # on Linux: --group-add $(getent group plugdev | cut -d: -f3)
     healthcheck:

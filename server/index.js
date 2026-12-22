@@ -17,6 +17,10 @@ const HOST = process.env.HOST || '127.0.0.1';
 const DIST = path.join(__dirname, '..', 'web', 'dist'); /* legacy single-file build */
 const APP = path.join(__dirname, '..', 'web-app', 'dist'); /* React app (v3) */
 const TOKEN = process.env.FLASHDROID_TOKEN || '';
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
+if (!LOOPBACK.has(HOST) && process.env.FLASHDROID_ALLOW_CONTAINER_BIND !== '1') {
+  throw new Error('Non-loopback bind refused; use the documented container-only opt-in.');
+}
 const REQUIRE_HEADER = process.env.FLASHDROID_RELAX_CSRF !== '1';
 
 store.ensureDirs();
@@ -39,6 +43,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
 };
 
 function sendFile(res, file) {
@@ -58,10 +63,24 @@ function serveStatic(req, res, pathname) {
     if (!fs.existsSync(legacy)) return sendText(res, 404, 'legacy UI not built — run: npm run build');
     return sendFile(res, legacy);
   }
-  const root = pathname.startsWith('/assets/') ? APP : APP;
+  if (pathname === '/firmware-lab') {
+    res.writeHead(308, { location: '/firmware-lab/' });
+    return res.end();
+  }
+  if (pathname.startsWith('/firmware-lab/')) {
+    // Exact public asset allowlist; never expose the app data or companion.
+    const name = pathname.slice('/firmware-lab/'.length) || 'index.html';
+    if (!['index.html', 'manifest.webmanifest', 'icon.svg', 'sw.js'].includes(name))
+      return sendText(res, 404, 'Firmware lab asset not found');
+    const lab = path.join(__dirname, '..', 'docs', 'firmware-lab', name);
+    return fs.existsSync(lab)
+      ? sendFile(res, lab)
+      : sendText(res, 404, 'Firmware lab not built — run npm run build:flashforge');
+  }
+  const root = APP;
   const rel = pathname === '/' ? 'index.html' : pathname;
   const file = path.join(root, path.normalize(rel).replace(/^([/\\])+/, ''));
-  if (!file.startsWith(root)) return sendText(res, 403, 'forbidden');
+  if (!file.startsWith(root + path.sep)) return sendText(res, 403, 'forbidden');
   if (fs.existsSync(file) && fs.statSync(file).isFile()) return sendFile(res, file);
   /* SPA fallback for client routes */
   const index = path.join(APP, 'index.html');
@@ -73,17 +92,31 @@ function serveStatic(req, res, pathname) {
 const MUTATING = new Set(['POST', 'PUT', 'DELETE', 'PATCH']);
 
 const server = http.createServer(async (req, res) => {
-  const url = parseUrl(req);
-  const pathname = url.pathname;
+  const expectedHosts = new Set(['127.0.0.1', 'localhost', '[::1]'].map((h) => h + ':' + PORT));
+  if (!expectedHosts.has(req.headers.host)) return sendJson(res, 421, { ok: false, error: 'unexpected Host header' });
+  const origin = req.headers.origin;
+  if (origin && origin !== 'http://' + req.headers.host)
+    return sendJson(res, 403, { ok: false, error: 'cross-origin request refused' });
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  let pathname;
+  try {
+    pathname = parseUrl(req).pathname;
+  } catch {
+    return sendJson(res, 400, { ok: false, error: 'invalid URL' });
+  }
+  if (TOKEN && pathname === '/api/health' && req.headers['x-flashdroid-token'] !== TOKEN) {
+    return sendJson(res, 200, { ok: true, version: api.VERSION, build: api.BUILD, authenticationRequired: true });
+  }
+  if (TOKEN && pathname.startsWith('/api/') && req.headers['x-flashdroid-token'] !== TOKEN) {
+    return sendJson(res, 401, { ok: false, error: 'invalid or missing FLASHDROID_TOKEN' });
+  }
 
   if (MUTATING.has(req.method)) {
     /* Local-tool guard: a mutating call must come from our own page, and carry
        the token when one is configured. Blocks a random web page from driving
        the flashing API through the user's browser. */
-    const origin = req.headers.origin;
-    if (origin && !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(origin)) {
-      return sendJson(res, 403, { ok: false, error: 'cross-origin request refused' });
-    }
     if (REQUIRE_HEADER && req.headers['x-flashdroid'] !== '1') {
       return sendJson(res, 403, {
         ok: false,
@@ -97,7 +130,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname.startsWith('/api/')) {
-    const hit = router.match(req.method, pathname);
+    let hit;
+    try {
+      hit = router.match(req.method, pathname);
+    } catch {
+      return sendJson(res, 400, { ok: false, error: 'invalid route encoding' });
+    }
     if (!hit) return sendJson(res, 404, { ok: false, error: `no route for ${req.method} ${pathname}` });
     try {
       return await hit.handler(req, res, hit.params);

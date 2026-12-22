@@ -1,24 +1,24 @@
 {
   "name": "flashdroid",
-  "version": "4.1.0",
+  "version": "5.0.0-rc.1",
   "private": true,
-  "description": "Flash, root, repair and mirror Android devices from one safety-gated workflow \u2014 a local backend drives adb, fastboot, libimobiledevice and heimdall, with a React UI on top.",
+  "description": "Flash, root, repair and mirror Android devices from one safety-gated workflow — a local backend drives adb, fastboot, libimobiledevice and heimdall, with a React UI on top.",
   "main": "server/index.js",
   "engines": {
-    "node": ">=18"
+    "node": ">=22.15.0"
   },
   "scripts": {
     "setup": "npm ci && cd web-app && npm ci",
     "start": "node server/index.js",
     "dev": "node server/index.js",
-    "build": "npm run build:ui && npm run build:legacy",
+    "build": "npm run build:ui && npm run build:legacy && npm run build:flashforge",
     "build:ui": "cd web-app && npm run build",
     "build:legacy": "node scripts/build-web.mjs",
     "build:desktop": "node scripts/build-desktop.mjs",
-    "test": "node tests/units.mjs && node tests/e2e.mjs",
+    "test": "node tests/units.mjs && node tests/e2e.mjs && node --test tests/security.test.mjs && npm run test:flashforge",
     "test:unit": "node tests/units.mjs",
     "test:stack": "node tests/e2e.mjs",
-    "test:ui": "node tests/ui-smoke.mjs && node tests/ui-flash.mjs && node tests/ui-package.mjs && node tests/ui-suites.mjs",
+    "test:ui": "node tests/ui-smoke.mjs && node tests/ui-flash.mjs && node tests/ui-package.mjs && node tests/ui-suites.mjs && node tests/ui-firmware-lab.mjs",
     "test:desktop": "node tests/desktop-shell.mjs",
     "test:coverage": "c8 npm test",
     "lint": "eslint . --max-warnings=0",
@@ -26,16 +26,19 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "cd web-app && npm run typecheck",
-    "audit": "npm audit --omit=dev --audit-level=moderate && cd web-app && npm audit --audit-level=moderate",
+    "audit": "npm audit --audit-level=moderate && npm --prefix web-app audit --audit-level=moderate && npm --prefix desktop/electron audit --audit-level=moderate",
     "audit:fix": "npm audit fix && cd web-app && npm audit fix",
-    "ci": "npm run lint && npm run typecheck && npm test"
+    "ci": "npm run lint && npm run typecheck && npm test",
+    "test:flashforge": "npm --prefix flashforge run check && npm --prefix flashforge test",
+    "build:flashforge": "node scripts/build-flashforge.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "c8": "^12.0.0",
+    "c8": "12.0.0",
     "eslint": "^9.39.5",
     "globals": "^17.15.1",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "puppeteer-core": "26.3.0"
   },
   "keywords": [
     "android",
@@ -64,13 +67,20 @@
     "url": "git+https://github.com/CodesbyFebin/Flashdroid.git"
   },
   "bugs": {
-    "url": "https://github.com/CodesbyFebin/Flashdroid/issues",
-    "email": "xfree.in@gmail.com"
+    "url": "https://github.com/CodesbyFebin/Flashdroid/issues"
   },
   "author": {
     "name": "CodesbyFebin",
-    "email": "xfree.in@gmail.com",
     "url": "https://github.com/CodesbyFebin"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "overrides": {
+    "test-exclude": {
+      "glob": "15.0.9",
+      "minimatch": "11.0.21"
+    },
+    "glob": {
+      "minimatch": "11.0.21"
+    }
+  }
 }

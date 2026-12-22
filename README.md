@@ -5,7 +5,7 @@ Flash, root, repair and mirror Android devices from one safety-gated workflow �
 [![CI](https://github.com/CodesbyFebin/Flashdroid/actions/workflows/ci.yml/badge.svg)](https://github.com/CodesbyFebin/Flashdroid/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/CodesbyFebin/Flashdroid/actions/workflows/codeql.yml/badge.svg)](https://github.com/CodesbyFebin/Flashdroid/actions/workflows/codeql.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-2dff8f.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-4.1.0-00ff41.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-5.0.0--rc.1-00ff41.svg)](CHANGELOG.md)
 [![Node](https://img.shields.io/badge/node-18%2B-2dff8f.svg)](.nvmrc)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-2dff8f.svg)](#download)
 
@@ -28,6 +28,18 @@ before anything is written. Nothing leaves your machine.
 - [Testing](#testing)
 - [Honest limits](#honest-limits)
 - [Contributing](#contributing)
+
+## Ultimate 5.0 release candidate
+
+The existing 23-section Flashdroid application and its real local tool providers remain in place. FlashForge Ultimate 2.0 RC1 is integrated as the dependency-free **Firmware Lab**:
+- Open [the local firmware lab](http://127.0.0.1:8756/firmware-lab) from the React navigation or `docs/firmware-lab/index.html` offline.
+- Browser inspection, sparse/ZIP validation, verified supported OTA extraction, receipts, and read-only Fastboot WebUSB use the recovered FlashForge implementation.
+- Run the isolated optional companion with `npm --prefix flashforge start` after `npm run build:flashforge`. Use only the exact private URL it prints. **Stop the Flashdroid server before operating the companion on a device**; the two servers intentionally do not share sessions, queues or tokens. No firmware image is ever automatically flashed by the static lab.
+- The companion's signed-plan workflow, supported storage backup/restore, and explicit package controls are documented in [flashforge/README.md](flashforge/README.md).
+- Legacy state-changing operations now require explicit `FLASHDROID_ENABLE_EXPERIMENTAL_WRITES=1` at server startup. They are uncertified and should only be used on expendable, owner-authorized test devices. Training is separate and available only with `FLASHDROID_ENABLE_TRAINING=1` (the legacy static demo is visibly a demo).
+- This is not a hardware-certified universal flasher. No fake production integrations. Test-only device/tool fixtures must never be installed in the production PATH.
+
+See [Ultimate 5.0 audit and release checklist](docs/ULTIMATE-5-AUDIT.md) for current evidence and blockers.
 
 ## What it is
 
@@ -71,9 +83,9 @@ with `SHA256SUMS.txt`. Links posted in chats or file-sharing CDNs expire — use
 
 | build                                  | what it is                                   | needs                         |
 | -------------------------------------- | -------------------------------------------- | ----------------------------- |
-| `Flashdroid-Windows-*.zip`             | launcher + app                               | Node.js 18+                   |
-| `Flashdroid-macOS-*.zip`               | launcher + `.app` builder + app              | Node.js 18+                   |
-| `Flashdroid-Linux-*.zip`               | launcher + `.desktop` + `install.sh` + app   | Node.js 18+                   |
+| `Flashdroid-Windows-*.zip`             | launcher + app                               | Node.js 22.15+                   |
+| `Flashdroid-macOS-*.zip`               | launcher + `.app` builder + app              | Node.js 22.15+                   |
+| `Flashdroid-Linux-*.zip`               | launcher + `.desktop` + `install.sh` + app   | Node.js 22.15+                   |
 | `Flashdroid-AllOS-*.zip`               | all of the above + Electron project + source | —                             |
 | `.exe` / `.dmg` / `.AppImage` / `.deb` | native installers built by CI                | nothing (bundles its runtime) |
 
@@ -130,8 +142,7 @@ Windows: run the backend in WSL2 with `usbipd` USB passthrough, or use the launc
 5. **Serialised, cancellable job** with streamed output.
 6. **Hash-chained receipt** in `data/receipts.jsonl`; verification recomputes the chain.
 
-Calls from other origins are refused; mutating calls need `x-flashdroid: 1`, and
-`FLASHDROID_TOKEN` adds a bearer token on top. See [`SECURITY.md`](SECURITY.md).
+Foreign Host/Origin requests are refused. Mutating calls require `x-flashdroid: 1`. An optional `FLASHDROID_TOKEN` requires the exact `x-flashdroid-token` header on private endpoints; the minimal health probe does not reveal device details. For browser use, open the loopback URL with the fragment `#fd-token=YOUR_TOKEN` (never share the URL); it is removed after importing. Legacy SSE is disabled for token-authenticated sessions; polling remains available. The root backend is loopback-only by default. See [`SECURITY.md`](SECURITY.md).
 
 ## What is in it
 

@@ -87,6 +87,7 @@
     <nav>
       <a href="#downloads">Downloads</a>
       <a href="#what">What it does</a>
+      <a href="./firmware-lab/">Firmware lab</a>
       <a href="#state">What's real</a>
       <a href="#install">Install</a>
       <a href="https://github.com/CodesbyFebin/Flashdroid">GitHub</a>
@@ -108,8 +109,10 @@
         a hash-chained receipt. Nothing leaves your machine.
       </p>
       <div class="cta">
-        <a class="btn primary" href="#downloads">Download v4.1.0</a>
-        <a class="btn" href="./demo.html">Static UI demo</a>
+        <a class="btn primary" href="#downloads">Download existing v4.1.0 release</a>
+        <p>Ultimate 5.0 RC1 — review build. Firmware inspection runs locally; experimental device writes require a separately installed local companion and explicit opt-in.</p>
+        <a class="btn" href="./demo.html">Legacy static demo</a>
+        <a class="btn" href="./firmware-lab/">FlashForge 2.0 firmware lab</a>
         <a class="btn" href="https://github.com/CodesbyFebin/Flashdroid">Source</a>
       </div>
     </div>
@@ -123,19 +126,19 @@
       <a class="dlcard" href="https://github.com/CodesbyFebin/Flashdroid/releases/download/v4.1.0/Flashdroid-Windows-v4.1.0.zip">
         <span class="os"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.4v7.1H3zM11.6 4.2 21 3v8.5h-9.4zM3 12.5h7.5v7.1L3 18.5zM11.6 12.5H21V21l-9.4-1.3z"/></svg> Windows</span>
         <span class="fname mono">Flashdroid-Windows-v4.1.0.zip</span>
-        <span class="meta"><b>811 KB</b> · launcher + app · needs Node 18+</span>
+        <span class="meta"><b>811 KB</b> · launcher + app · needs Node 22.15+</span>
         <span class="go">Download</span>
       </a>
       <a class="dlcard" href="https://github.com/CodesbyFebin/Flashdroid/releases/download/v4.1.0/Flashdroid-macOS-v4.1.0.zip">
         <span class="os"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7c0-2 1.6-3 1.7-3.1-.9-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.3 0-2.6.8-3.3 2-1.4 2.5-.4 6.2 1 8.2.7 1 1.5 2.1 2.6 2 1-.1 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.6 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3 0 0-2.1-.8-2.2-3.1zM14.5 6.3c.6-.7 1-1.6.9-2.6-.9.1-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.5 1 .1 2-.5 2.5-1.2z"/></svg> macOS</span>
         <span class="fname mono">Flashdroid-macOS-v4.1.0.zip</span>
-        <span class="meta"><b>811 KB</b> · launcher + .app builder · needs Node 18+</span>
+        <span class="meta"><b>811 KB</b> · launcher + .app builder · needs Node 22.15+</span>
         <span class="go">Download</span>
       </a>
       <a class="dlcard" href="https://github.com/CodesbyFebin/Flashdroid/releases/download/v4.1.0/Flashdroid-Linux-v4.1.0.zip">
         <span class="os"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2c-2.2 0-3.2 2.1-3.2 4.3 0 1.6-.4 2.5-1.1 3.7-.9 1.5-1.9 2.7-1.9 4.6 0 2.6 2.1 4.6 6.2 4.6s6.2-2 6.2-4.6c0-1.9-1-3.1-1.9-4.6-.7-1.2-1.1-2.1-1.1-3.7C15.2 4.1 14.2 2 12 2zm-1.6 4.2a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4zm3.2 0a.7.7 0 1 1 0 1.4.7.7 0 0 1 0-1.4zM12 8.6c.9 0 1.9.7 1.9 1.2 0 .3-.9.9-1.9.9s-1.9-.6-1.9-.9c0-.5 1-1.2 1.9-1.2z"/></svg> Linux</span>
         <span class="fname mono">Flashdroid-Linux-v4.1.0.zip</span>
-        <span class="meta"><b>811 KB</b> · launcher + .desktop + install.sh · needs Node 18+</span>
+        <span class="meta"><b>811 KB</b> · launcher + .desktop + install.sh · needs Node 22.15+</span>
         <span class="go">Download</span>
       </a>
       <a class="dlcard" href="https://github.com/CodesbyFebin/Flashdroid/releases/download/v4.1.0/Flashdroid-AllOS-v4.1.0.zip">
@@ -193,7 +196,7 @@
     <h2>Install</h2>
     <table>
       <tr><th>build</th><th>what it is</th><th>needs</th></tr>
-      <tr><td>Windows / macOS / Linux launcher <span class="mono">.zip</span></td><td>starts the backend, opens the UI in a Chrome/Edge app window</td><td class="mono">Node.js 18+</td></tr>
+      <tr><td>Windows / macOS / Linux launcher <span class="mono">.zip</span></td><td>starts the backend, opens the UI in a Chrome/Edge app window</td><td class="mono">Node.js 22.15+</td></tr>
       <tr><td>All-OS <span class="mono">.zip</span></td><td>the above plus the Electron project and full source</td><td class="mono">—</td></tr>
       <tr><td><span class="mono">.exe</span> / <span class="mono">.dmg</span> / <span class="mono">.AppImage</span> / <span class="mono">.deb</span></td><td>native installers built by CI; bundle their own runtime</td><td class="mono">nothing</td></tr>
     </table>

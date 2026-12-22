@@ -14,21 +14,36 @@ jobs:
   bundles:
     runs-on: ubuntu-latest
     steps:
+      - name: Match Git object format to event revision
+        shell: bash
+        env:
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case ${#EVENT_HEAD} in
+            64) echo 'GIT_DEFAULT_HASH=sha256' >> "$GITHUB_ENV" ;;
+            40) echo 'GIT_DEFAULT_HASH=sha1' >> "$GITHUB_ENV" ;;
+            *) echo 'Unrecognized Git object identifier'; exit 1 ;;
+          esac
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '20' }
-      - name: Install UI dependencies
-        run: cd web-app && npm ci
+        with: { node-version: '24' }
+      - name: Install locked dependencies
+        run: npm ci && cd web-app && npm ci
+      - name: Release candidate validation
+        run: npm run ci && npm run audit
       - name: Build both UIs
         run: |
           cd web-app && npm run build && cd ..
           node scripts/build-web.mjs
+          node scripts/build-flashforge.mjs
       - name: Build launcher bundles
         run: node scripts/build-desktop.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: flashdroid-bundles
-          path: dist-desktop/*.zip
+          path: |
+            dist-desktop/*.zip
+            dist-desktop/*.html
       - uses: actions/upload-artifact@v4
         with:
           name: flashdroid-checksums
@@ -51,16 +66,26 @@ jobs:
             artifact: flashdroid-linux
     runs-on: ${{ matrix.os }}
     steps:
+      - name: Match Git object format to event revision
+        shell: bash
+        env:
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case ${#EVENT_HEAD} in
+            64) echo 'GIT_DEFAULT_HASH=sha256' >> "$GITHUB_ENV" ;;
+            40) echo 'GIT_DEFAULT_HASH=sha1' >> "$GITHUB_ENV" ;;
+            *) echo 'Unrecognized Git object identifier'; exit 1 ;;
+          esac
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '20' }
+        with: { node-version: '24' }
       - name: Build the UI the desktop app bundles
         run: |
           cd web-app
           npm ci
           npm run build
       - name: Build the legacy single-file UI
-        run: node scripts/build-web.mjs
+        run: node scripts/build-web.mjs && node scripts/build-flashforge.mjs
       - name: Assemble desktop/app (server + UI)
         shell: bash
         run: |
@@ -69,10 +94,13 @@ jobs:
           mkdir -p desktop/app/web-app
           cp -r web-app/dist desktop/app/web-app/dist
           cp -r web desktop/app/
+          mkdir -p desktop/app/docs
+          cp -r docs/firmware-lab desktop/app/docs/
+          cp -r flashforge desktop/app/
           rm -rf desktop/app/web/parts
           cp package.json README.md LICENSE desktop/app/ 2>/dev/null || true
       - name: Install Electron dependencies
-        run: cd desktop/electron && npm install
+        run: cd desktop/electron && npm ci
       - name: Build installer
         run: cd desktop/electron && npm run ${{ matrix.script }}
         env:
@@ -99,21 +127,24 @@ jobs:
       - name: Collect assets
         run: |
           mkdir -p release-assets
-          find artifacts -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name 'SHA256SUMS.txt' \) -exec cp {} release-assets/ \;
+          find artifacts -type f \( -name '*.html' -o -name '*.zip' -o -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name 'SHA256SUMS.txt' \) -exec cp {} release-assets/ \;
+          (cd release-assets && find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs -d '\n' sha256sum > SHA256SUMS.txt)
           ls -lh release-assets
       - uses: softprops/action-gh-release@v2
         with:
           files: release-assets/*
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-rc.') }}
           body: |
             **FLASHDROID ${{ github.ref_name }}**
 
             | what | file |
             |---|---|
-            | Windows launcher (needs Node 18+) | `Flashdroid-Windows-*.zip` |
-            | macOS launcher (needs Node 18+) | `Flashdroid-macOS-*.zip` |
-            | Linux launcher (needs Node 18+) | `Flashdroid-Linux-*.zip` |
+            | Windows launcher (needs Node 22.15+) | `Flashdroid-Windows-*.zip` |
+            | macOS launcher (needs Node 22.15+) | `Flashdroid-macOS-*.zip` |
+            | Linux launcher (needs Node 22.15+) | `Flashdroid-Linux-*.zip` |
             | All OS + source + Electron project | `Flashdroid-AllOS-*.zip` |
+            | Static firmware lab / Hostinger ZIP | `Flashdroid-Firmware-Lab-*` |
             | Native installers | `.exe` / `.dmg` / `.AppImage` / `.deb` above |
 
             The launcher ZIPs run the app with the Node already on your machine.

@@ -18,7 +18,29 @@ jobs:
     name: lint · typecheck · tests
     runs-on: ubuntu-latest
     steps:
+      - name: Match Git object format to event revision
+        shell: bash
+        env:
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case ${#EVENT_HEAD} in
+            64) echo 'GIT_DEFAULT_HASH=sha256' >> "$GITHUB_ENV" ;;
+            40) echo 'GIT_DEFAULT_HASH=sha1' >> "$GITHUB_ENV" ;;
+            *) echo 'Unrecognized Git object identifier'; exit 1 ;;
+          esac
+      # Resolve the named PR head ref, then assert the exact event revision.
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
+          persist-credentials: false
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$EXPECTED_HEAD" || { echo "Checked-out revision differs from the event head"; exit 1; }
 
       - uses: actions/setup-node@v4
         with:
@@ -37,6 +59,9 @@ jobs:
       - name: Lint (zero warnings allowed)
         run: npm run lint
 
+      - name: Dependency advisory audit
+        run: npm run audit
+
       - name: Typecheck the UI
         run: npm run typecheck
 
@@ -45,6 +70,9 @@ jobs:
 
       - name: Build both UIs
         run: npm run build
+
+      - name: Desktop backend control tests
+        run: npm run test:desktop
 
       - name: Build the desktop bundles
         run: node scripts/build-desktop.mjs
@@ -61,13 +89,38 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: flashdroid-bundles
-          path: dist-desktop/*.zip
+          path: |
+            dist-desktop/*.zip
+            dist-desktop/*.html
+            dist-desktop/SHA256SUMS.txt
 
   ui:
     name: browser tests
     runs-on: ubuntu-latest
     steps:
+      - name: Match Git object format to event revision
+        shell: bash
+        env:
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case ${#EVENT_HEAD} in
+            64) echo 'GIT_DEFAULT_HASH=sha256' >> "$GITHUB_ENV" ;;
+            40) echo 'GIT_DEFAULT_HASH=sha1' >> "$GITHUB_ENV" ;;
+            *) echo 'Unrecognized Git object identifier'; exit 1 ;;
+          esac
+      # Resolve the named PR head ref, then assert the exact event revision.
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
+          persist-credentials: false
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$EXPECTED_HEAD" || { echo "Checked-out revision differs from the event head"; exit 1; }
 
       - uses: actions/setup-node@v4
         with:
@@ -80,17 +133,32 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: cd web-app && npm ci --no-audit --no-fund
 
-      - name: Install Chromium
+      # Ubuntu's Chromium apt package can resolve to a confined snap. Its
+      # private /tmp prevents CDP from reading host fixture files.
+      - name: Locate or provision an unconfined Chromium-family browser
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y chromium || sudo apt-get install -y chromium-browser
-
-      - name: Locate Chromium
-        run: |
-          for b in chromium chromium-browser google-chrome google-chrome-stable; do
+          set -euo pipefail
+          browser=""
+          for b in google-chrome-stable google-chrome; do
             p=$(command -v "$b" || true)
-            if [ -n "$p" ]; then echo "PUPPETEER_EXECUTABLE_PATH=$p" >> "$GITHUB_ENV"; echo "using $p"; break; fi
+            if [ -n "$p" ]; then browser="$p"; break; fi
           done
+          if [ -z "$browser" ]; then
+            browser=$(node --input-type=module -e "
+              import { install, Browser } from '@puppeteer/browsers';
+              import { PUPPETEER_REVISIONS } from 'puppeteer-core';
+              const result = await install({
+                browser: Browser.CHROMEHEADLESSSHELL,
+                buildId: PUPPETEER_REVISIONS['chrome-headless-shell'],
+                cacheDir: process.env.RUNNER_TEMP + '/flashdroid-browser',
+              });
+              console.log(result.executablePath);
+            ")
+          fi
+          test -x "$browser"
+          "$browser" --version
+          echo "PUPPETEER_EXECUTABLE_PATH=$browser" >> "$GITHUB_ENV"
 
       - name: Build both UIs
         run: npm run build
@@ -110,12 +178,34 @@ jobs:
     name: docker image builds
     runs-on: ubuntu-latest
     steps:
+      - name: Match Git object format to event revision
+        shell: bash
+        env:
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case ${#EVENT_HEAD} in
+            64) echo 'GIT_DEFAULT_HASH=sha256' >> "$GITHUB_ENV" ;;
+            40) echo 'GIT_DEFAULT_HASH=sha1' >> "$GITHUB_ENV" ;;
+            *) echo 'Unrecognized Git object identifier'; exit 1 ;;
+          esac
+      # Resolve the named PR head ref, then assert the exact event revision.
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
+          persist-credentials: false
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$EXPECTED_HEAD" || { echo "Checked-out revision differs from the event head"; exit 1; }
       - name: Build image
         run: docker build -t flashdroid:ci .
       - name: Smoke test the image
         run: |
-          docker run -d --name fd -p 8756:8756 flashdroid:ci
+          docker run -d --name fd -p 127.0.0.1:8756:8756 flashdroid:ci
           for i in $(seq 1 30); do
             if curl -fsS -H 'x-flashdroid: 1' http://127.0.0.1:8756/api/health > /tmp/health.json; then break; fi
             sleep 1

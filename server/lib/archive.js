@@ -5,6 +5,36 @@
 const fs = require('node:fs');
 const zlib = require('node:zlib');
 const crypto = require('node:crypto');
+const { Transform, Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+const MAX_META = 128 * 1024 ** 2;
+const MAX_MEMBER = 8 * 1024 ** 3;
+function validateMember(entry, seen) {
+  if (
+    !entry.name ||
+    entry.name.startsWith('/') ||
+    /^[A-Za-z]:/.test(entry.name) ||
+    entry.name.includes('\\') ||
+    entry.name.includes('\0') ||
+    entry.name.split('/').includes('..') ||
+    seen.has(entry.name)
+  )
+    throw new Error('Unsafe or duplicate ZIP member');
+  seen.add(entry.name);
+  if (entry.flags & 1) throw new Error('Encrypted ZIP members unsupported');
+  if (entry.size === 0xffffffff || entry.compressedSize === 0xffffffff || entry.localOff === 0xffffffff)
+    throw new Error('ZIP64 unsupported');
+}
+function inflateMember(raw, entry) {
+  if (entry.size > MAX_META || entry.compressedSize > MAX_META || raw.length !== entry.compressedSize)
+    throw new Error('ZIP member exceeds metadata budget or is truncated');
+  let result;
+  if (entry.method === 0) result = Buffer.from(raw);
+  else if (entry.method === 8) result = zlib.inflateRawSync(raw, { maxOutputLength: Math.max(1, entry.size) });
+  else throw new Error('Unsupported ZIP compression');
+  if (result.length !== entry.size || zlib.crc32(result) !== entry.crc) throw new Error('ZIP size or CRC mismatch');
+  return result;
+}
 
 /* ---------------- ZIP ---------------- */
 function readZipEntries(buf) {
@@ -17,11 +47,14 @@ function readZipEntries(buf) {
     }
   }
   if (eocd < 0) throw new Error('not a ZIP archive (no end-of-central-directory record)');
+  if (buf.readUInt16LE(eocd + 4) || buf.readUInt16LE(eocd + 6)) throw new Error('Split ZIP unsupported');
   const count = buf.readUInt16LE(eocd + 10);
+  const end = eocd;
   let off = buf.readUInt32LE(eocd + 16);
-  const entries = [];
+  const entries = [],
+    seen = new Set();
   for (let n = 0; n < count; n++) {
-    if (buf.readUInt32LE(off) !== 0x02014b50) break;
+    if (off + 46 > end || buf.readUInt32LE(off) !== 0x02014b50) throw new Error('Invalid ZIP central directory');
     const method = buf.readUInt16LE(off + 10);
     const crc = buf.readUInt32LE(off + 16);
     const compressedSize = buf.readUInt32LE(off + 20);
@@ -30,8 +63,11 @@ function readZipEntries(buf) {
     const extraLen = buf.readUInt16LE(off + 30);
     const commentLen = buf.readUInt16LE(off + 32);
     const localOff = buf.readUInt32LE(off + 42);
+    if (off + 46 + nameLen + extraLen + commentLen > end || localOff + 30 > end) throw new Error('Truncated ZIP entry');
     const name = buf.toString('utf8', off + 46, off + 46 + nameLen);
-    entries.push({ name, method, crc, compressedSize, size, localOff });
+    const entry = { name, method, crc, compressedSize, size, localOff, flags: buf.readUInt16LE(off + 8) };
+    validateMember(entry, seen);
+    entries.push(entry);
     off += 46 + nameLen + extraLen + commentLen;
   }
   return entries;
@@ -47,9 +83,7 @@ function extractZipEntry(buf, name) {
   const extraLen = buf.readUInt16LE(lh + 28);
   const start = lh + 30 + nameLen + extraLen;
   const raw = buf.subarray(start, start + e.compressedSize);
-  if (e.method === 0) return Buffer.from(raw);
-  if (e.method === 8) return zlib.inflateRawSync(raw);
-  throw new Error(`unsupported ZIP compression method ${e.method} for ${name}`);
+  return inflateMember(raw, e);
 }
 
 /* ---------------- TAR ---------------- */
@@ -173,14 +207,17 @@ function readZipEntriesFromFile(filePath) {
     const count = tail.readUInt16LE(eocd + 10);
     const cdSize = tail.readUInt32LE(eocd + 12);
     const cdOffset = tail.readUInt32LE(eocd + 16);
-    if (cdOffset + cdSize > size)
+    if (tail.readUInt16LE(eocd + 4) || tail.readUInt16LE(eocd + 6) || count === 65535)
+      throw new Error('Split or ZIP64 unsupported');
+    if (cdSize > 64 * 1024 ** 2 || cdOffset + cdSize > size - tailLen + eocd)
       throw new Error('ZIP central directory points past the end of the file (truncated download?)');
     const cd = Buffer.alloc(cdSize);
     fs.readSync(fd, cd, 0, cdSize, cdOffset);
-    const entries = [];
+    const entries = [],
+      seen = new Set();
     let off = 0;
-    for (let n = 0; n < count && off + 46 <= cd.length; n++) {
-      if (cd.readUInt32LE(off) !== 0x02014b50) break;
+    for (let n = 0; n < count; n++) {
+      if (off + 46 > cd.length || cd.readUInt32LE(off) !== 0x02014b50) throw new Error('Invalid ZIP central directory');
       const method = cd.readUInt16LE(off + 10);
       const compressedSize = cd.readUInt32LE(off + 20);
       const size2 = cd.readUInt32LE(off + 24);
@@ -188,8 +225,21 @@ function readZipEntriesFromFile(filePath) {
       const extraLen = cd.readUInt16LE(off + 30);
       const commentLen = cd.readUInt16LE(off + 32);
       const localOff = cd.readUInt32LE(off + 42);
+      if (off + 46 + nameLen + extraLen + commentLen > cd.length || localOff + 30 > cdOffset)
+        throw new Error('Truncated ZIP member');
       const name = cd.toString('utf8', off + 46, off + 46 + nameLen);
-      entries.push({ name, method, compressedSize, size: size2, localOff });
+      const entry = {
+        name,
+        method,
+        compressedSize,
+        size: size2,
+        localOff,
+        crc: cd.readUInt32LE(off + 16),
+        flags: cd.readUInt16LE(off + 8),
+        cdOffset,
+      };
+      validateMember(entry, seen);
+      entries.push(entry);
       off += 46 + nameLen + extraLen + commentLen;
     }
     return entries;
@@ -198,54 +248,81 @@ function readZipEntriesFromFile(filePath) {
   }
 }
 
-function extractZipEntryFromFile(filePath, name) {
-  const entries = readZipEntriesFromFile(filePath);
-  const e = entries.find((x) => x.name === name) || entries.find((x) => x.name.endsWith('/' + name));
-  if (!e) return null;
+function zipMemberStart(filePath, e) {
   const fd = fs.openSync(filePath, 'r');
   try {
     const lh = Buffer.alloc(30);
-    fs.readSync(fd, lh, 0, 30, e.localOff);
-    if (lh.readUInt32LE(0) !== 0x04034b50) throw new Error('bad local file header for ' + name);
-    const start = e.localOff + 30 + lh.readUInt16LE(26) + lh.readUInt16LE(28);
-    const raw = Buffer.alloc(e.compressedSize);
-    fs.readSync(fd, raw, 0, e.compressedSize, start);
-    if (e.method === 0) return raw;
-    if (e.method === 8) return zlib.inflateRawSync(raw);
-    throw new Error(`unsupported ZIP compression method ${e.method} for ${name}`);
+    if (
+      fs.readSync(fd, lh, 0, 30, e.localOff) !== 30 ||
+      lh.readUInt32LE(0) !== 0x04034b50 ||
+      lh.readUInt16LE(8) !== e.method ||
+      lh.readUInt16LE(6) & 1
+    )
+      throw new Error('Invalid local ZIP header');
+    const nameLen = lh.readUInt16LE(26),
+      extra = lh.readUInt16LE(28);
+    const name = Buffer.alloc(nameLen);
+    if (fs.readSync(fd, name, 0, nameLen, e.localOff + 30) !== nameLen || name.toString('utf8') !== e.name)
+      throw new Error('ZIP entry name mismatch');
+    const start = e.localOff + 30 + nameLen + extra;
+    if (
+      start + e.compressedSize > e.cdOffset ||
+      (e.method === 0 && e.size !== e.compressedSize) ||
+      ![0, 8].includes(e.method)
+    )
+      throw new Error('Invalid ZIP member range or method');
+    return start;
   } finally {
     fs.closeSync(fd);
   }
 }
-
-/* Stream one ZIP entry out to disk: a 3 GB payload.bin inside an OTA must not
-   pass through memory. */
+function extractZipEntryFromFile(filePath, name) {
+  const entries = readZipEntriesFromFile(filePath);
+  const e = entries.find((x) => x.name === name) || entries.find((x) => x.name.endsWith('/' + name));
+  if (!e) return null;
+  if (e.size > MAX_META || e.compressedSize > MAX_META) throw new Error('ZIP metadata extraction budget exceeded');
+  const start = zipMemberStart(filePath, e);
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const raw = Buffer.alloc(e.compressedSize);
+    if (fs.readSync(fd, raw, 0, e.compressedSize, start) !== e.compressedSize) throw new Error('Truncated ZIP member');
+    return inflateMember(raw, e);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+/* Stream bounded ZIP32 members, validate exact expanded size and CRC, and publish only complete output. */
 async function extractZipEntryToFile(filePath, name, destPath) {
   const entries = readZipEntriesFromFile(filePath);
   const e = entries.find((x) => x.name === name) || entries.find((x) => x.name.endsWith('/' + name));
   if (!e) return null;
-  const fd = fs.openSync(filePath, 'r');
-  let start;
-  let method;
-  try {
-    const lh = Buffer.alloc(30);
-    fs.readSync(fd, lh, 0, 30, e.localOff);
-    if (lh.readUInt32LE(0) !== 0x04034b50) throw new Error('bad local file header for ' + name);
-    start = e.localOff + 30 + lh.readUInt16LE(26) + lh.readUInt16LE(28);
-    method = e.method;
-  } finally {
-    fs.closeSync(fd);
-  }
-  await new Promise((resolve, reject) => {
-    const src = fs.createReadStream(filePath, { start, end: start + e.compressedSize - 1 });
-    const out = fs.createWriteStream(destPath);
-    const pipe = method === 8 ? src.pipe(zlib.createInflateRaw()) : src;
-    pipe.on('error', reject);
-    out.on('error', reject);
-    out.on('finish', resolve);
-    pipe.pipe(out);
+  const start = zipMemberStart(filePath, e);
+  if (e.size > MAX_MEMBER) throw new Error('ZIP extraction budget exceeded');
+  const temp = destPath + '.' + crypto.randomBytes(8).toString('hex') + '.partial';
+  let size = 0,
+    crc = 0;
+  const verify = new Transform({
+    transform(chunk, encoding, callback) {
+      size += chunk.length;
+      if (size > e.size) return callback(new Error('ZIP expanded size exceeds declaration'));
+      crc = zlib.crc32(chunk, crc);
+      callback(null, chunk);
+    },
   });
-  return { name: e.name, path: destPath, size: fs.statSync(destPath).size };
+  try {
+    const input = e.compressedSize
+      ? fs.createReadStream(filePath, { start, end: start + e.compressedSize - 1 })
+      : Readable.from([]);
+    const stages = [input];
+    if (e.method === 8) stages.push(zlib.createInflateRaw());
+    await pipeline(...stages, verify, fs.createWriteStream(temp, { flags: 'wx', mode: 0o600 }));
+    if (size !== e.size || crc !== e.crc) throw new Error('ZIP size or CRC mismatch');
+    fs.renameSync(temp, destPath);
+  } catch (error) {
+    fs.rmSync(temp, { force: true });
+    throw error;
+  }
+  return { name: e.name, path: destPath, size };
 }
 
 function readTarFromFile(filePath, endOffset) {

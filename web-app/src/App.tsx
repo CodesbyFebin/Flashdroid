@@ -170,7 +170,7 @@ const Shell: React.FC = () => {
               </div>
             </div>
             <span className="ml-1 hidden rounded bg-bright px-1.5 py-[3px] font-term text-[8.5px] font-bold uppercase tracking-[0.08em] text-[#03170a] sm:inline">
-              New version V{health?.version || '4.0.0'}
+              New version V{health?.version || '5.0.0-rc.1'}
             </span>
             <span className="hidden rounded border border-[rgba(45,255,143,.45)] bg-[rgba(45,255,143,.08)] px-1.5 py-[3px] font-term text-[8.5px] uppercase tracking-[0.08em] text-neon md:inline">
               Matrix edition
@@ -237,11 +237,13 @@ const Shell: React.FC = () => {
         <div
           className={`shrink-0 border-b border-[rgba(45,255,143,.18)] px-3 py-1 text-center font-term text-[8.5px] uppercase tracking-[0.16em] ${device ? 'bg-[rgba(45,255,143,.06)] text-neon' : 'bg-[rgba(255,176,46,.06)] text-amber'}`}
         >
-          {device
-            ? `Real device connected (local backend) — actions affect real hardware`
-            : online
-              ? 'No device connected — the backend is running, simulation is not'
-              : 'Backend offline — start it with node server/index.js'}
+          {device?.transport === 'sim'
+            ? 'TRAINING ONLY — no real hardware'
+            : device
+              ? `Real device connected (local backend) — actions affect real hardware`
+              : online
+                ? 'No device connected — the backend is running, simulation is not'
+                : 'Backend offline — start it with node server/index.js'}
         </div>
 
         <div className="flex min-h-0 flex-1">
@@ -262,6 +264,16 @@ const Shell: React.FC = () => {
                 </button>
               );
             })}
+            <a
+              href="/firmware-lab"
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[11.5px] text-muted hover:text-neon"
+              title="FlashForge Firmware Lab (separate local workbench)"
+            >
+              <Archive size={15} className="shrink-0" />
+              <span className="hidden truncate xl:inline">Firmware Lab</span>
+            </a>
             <div className="mt-auto hidden border-t border-[rgba(45,255,143,.18)] pt-2 xl:block">
               <div className="flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[rgba(45,255,143,.4)] bg-[rgba(45,255,143,.12)] text-neon">
@@ -278,7 +290,7 @@ const Shell: React.FC = () => {
                 <span className={`h-1.5 w-1.5 rounded-full ${online ? 'bg-bright' : 'bg-danger'}`} />
                 {online ? 'SYSTEM ONLINE' : 'BACKEND OFFLINE'}
               </div>
-              <div className="font-term text-[8.5px] text-faint">v{health?.version || '4.0.0'}-stable</div>
+              <div className="font-term text-[8.5px] text-faint">v{health?.version || '5.0.0-rc.1'}-preview</div>
             </div>
           </nav>
 
@@ -311,7 +323,7 @@ const Shell: React.FC = () => {
               refresh
             </button>
             <span>{clock}</span>
-            <span>v{health?.version || '4.0.0'}</span>
+            <span>v{health?.version || '5.0.0-rc.1'}</span>
           </div>
         </footer>
       </div>

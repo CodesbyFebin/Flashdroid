@@ -7,7 +7,7 @@ cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
   echo.
-  echo   Node.js 18+ is required.
+  echo   Node.js 22.15+ is required.
   echo   Install it from https://nodejs.org  ^(LTS installer^), then run this again.
   echo.
   pause
@@ -15,10 +15,10 @@ if errorlevel 1 (
 )
 
 for /f "delims=" %%v in ('node -v') do set NODEV=%%v
-node -e "process.exit(Number(process.versions.node.split('.')[0])>=18?0:1)"
+node -e "process.exit((()=>{const [m,n]=process.versions.node.split('.').map(Number);return m>22||m===22&&n>=15?0:1})())"
 if errorlevel 1 (
   echo.
-  echo   Node.js !NODEV! is too old - FLASHDROID needs 18 or newer.
+  echo   Node.js !NODEV! is too old - FLASHDROID needs 22.15 or newer.
   echo.
   pause
   exit /b 1
