@@ -43,6 +43,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
 };
 
 function sendFile(res, file) {
@@ -62,8 +63,16 @@ function serveStatic(req, res, pathname) {
     if (!fs.existsSync(legacy)) return sendText(res, 404, 'legacy UI not built — run: npm run build');
     return sendFile(res, legacy);
   }
-  if (pathname === '/firmware-lab' || pathname === '/firmware-lab/') {
-    const lab = path.join(__dirname, '..', 'docs', 'firmware-lab', 'index.html');
+  if (pathname === '/firmware-lab') {
+    res.writeHead(308, { location: '/firmware-lab/' });
+    return res.end();
+  }
+  if (pathname.startsWith('/firmware-lab/')) {
+    // Exact public asset allowlist; never expose the app data or companion.
+    const name = pathname.slice('/firmware-lab/'.length) || 'index.html';
+    if (!['index.html', 'manifest.webmanifest', 'icon.svg', 'sw.js'].includes(name))
+      return sendText(res, 404, 'Firmware lab asset not found');
+    const lab = path.join(__dirname, '..', 'docs', 'firmware-lab', name);
     return fs.existsSync(lab)
       ? sendFile(res, lab)
       : sendText(res, 404, 'Firmware lab not built — run npm run build:flashforge');

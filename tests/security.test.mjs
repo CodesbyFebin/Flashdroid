@@ -134,8 +134,23 @@ test('real HTTP server denies foreign Host and Origin, default writes, invalid U
     await appendFile(path.join(data, 'receipts.jsonl'), 'not-json\n');
     assert.equal((await send('GET', '/api/receipts/verify')).value.ok, false);
     // Firmware lab uses its actual static HTML, not the SPA fallback.
-    const html = await (await fetch(base + '/firmware-lab')).text();
+    const redirect = await fetch(base + '/firmware-lab', { redirect: 'manual' });
+    assert.equal(redirect.status, 308);
+    assert.equal(redirect.headers.get('location'), '/firmware-lab/');
+    const html = await (await fetch(base + '/firmware-lab/')).text();
     assert.match(html, /FlashForge Ultimate/);
+    for (const [asset, type] of [
+      ['index.html', 'text/html'],
+      ['manifest.webmanifest', 'application/manifest+json'],
+      ['icon.svg', 'image/svg+xml'],
+      ['sw.js', 'text/javascript'],
+    ]) {
+      const response = await fetch(base + '/firmware-lab/' + asset);
+      assert.equal(response.status, 200);
+      assert(response.headers.get('content-type').startsWith(type));
+      if (asset === 'manifest.webmanifest') assert.equal((await response.json()).start_url, './');
+    }
+    assert.equal((await fetch(base + '/firmware-lab/not-public')).status, 404);
   });
 });
 test('real HTTP server refuses alternate serials, shell injection, raw commands, altered artifacts and bad server file paths', async () => {
