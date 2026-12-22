@@ -159,6 +159,19 @@ const Shell: React.FC = () => {
     <div className="shell">
       {rain && <Rain intensity={0.5} paused={false} />}
       <div className="win relative z-10">
+        {health && health.experimentalWrites === false && (
+          <div
+            data-testid="writes-disabled"
+            className="flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-[rgba(255,176,46,.45)] bg-[rgba(255,176,46,.08)] px-3 py-1.5 text-center font-term text-[10px] text-amber"
+          >
+            <b>READ-ONLY SESSION</b>
+            <span className="text-[rgba(255,224,178,.85)]">
+              flashing, root, Odin, iOS restore and debloat are disabled on this host. Start the server with
+              <code className="mx-1 rounded bg-black/40 px-1">FLASHDROID_ENABLE_EXPERIMENTAL_WRITES=1</code>
+              to allow them — only on a device you own and can lose.
+            </span>
+          </div>
+        )}
         {/* top bar */}
         <header className="flex shrink-0 items-center gap-3 border-b border-[rgba(45,255,143,.22)] bg-[rgba(3,10,6,.9)] px-3.5 py-2.5">
           <div className="flex shrink-0 items-center gap-2">
