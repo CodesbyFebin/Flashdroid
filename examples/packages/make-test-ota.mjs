@@ -68,6 +68,7 @@ function makeZip(entries) {
     lh.writeUInt32LE(0x04034b50, 0);
     lh.writeUInt16LE(20, 4);
     lh.writeUInt16LE(8, 8);
+    lh.writeUInt32LE(zlib.crc32(data), 14);
     lh.writeUInt32LE(comp.length, 18);
     lh.writeUInt32LE(data.length, 22);
     lh.writeUInt16LE(nb.length, 26);
@@ -76,6 +77,7 @@ function makeZip(entries) {
     ch.writeUInt16LE(20, 4);
     ch.writeUInt16LE(20, 6);
     ch.writeUInt16LE(8, 10);
+    ch.writeUInt32LE(zlib.crc32(data), 16);
     ch.writeUInt32LE(comp.length, 20);
     ch.writeUInt32LE(data.length, 24);
     ch.writeUInt16LE(nb.length, 28);

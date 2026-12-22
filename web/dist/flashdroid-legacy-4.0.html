@@ -665,6 +665,10 @@ async function loadRecords(){
 
 /* ================= backend client ================= */
 const FF_HDR={'x-flashdroid':'1'};
+if(['127.0.0.1','localhost','[::1]'].includes(location.hostname)){
+ const t=new URLSearchParams(location.hash.slice(1)).get('fd-token');
+ if(t){FF_HDR['x-flashdroid-token']=t;history.replaceState(null,'',location.pathname+location.search);}
+}
 async function ffFetch(pathname,opts){
   opts=opts||{};
   const init={method:opts.method||'GET',headers:{...FF_HDR,...(opts.headers||{})},cache:'no-store'};
@@ -769,7 +773,7 @@ async function disconnectReal(){
 }
 
 function attachUsbListener(){
-  if(typeof EventSource==='undefined')return;
+  if(typeof EventSource==='undefined'||FF_HDR['x-flashdroid-token'])return;
   try{
     const es=new EventSource('/api/events');
     S.events=es;
@@ -1562,7 +1566,7 @@ function renderNav(){
   for(const n of NAV){
     html+='<button class="navbtn'+(S.section===n.id?' act':'')+'" data-nav="'+n.id+'">'+icon(n.icon,15)+esc(n.label)+'</button>';
   }
-  html+='<div class="navfoot"><p>'+esc(S.storageStatus)+'</p><p>Device I/O runs on the local backend (127.0.0.1). Records, hashes and the receipt chain live in <span class="mono">data/</span> on this machine — no accounts, no cloud.</p><p class="micro dim mono">v4.1.0 · build 2026-12-21 23:38 UTC</p><button class="btn" id="nav-help">Keyboard shortcuts (?)</button></div>';
+  html+='<div class="navfoot"><p>'+esc(S.storageStatus)+'</p><p>Device I/O runs on the local backend (127.0.0.1). Records, hashes and the receipt chain live in <span class="mono">data/</span> on this machine — no accounts, no cloud.</p><p class="micro dim mono">v5.0.0-rc.1 · build 2026-12-21 23:50 UTC</p><button class="btn" id="nav-help">Keyboard shortcuts (?)</button></div>';
   nav.innerHTML=html;
   nav.querySelectorAll('[data-nav]').forEach(b=>{b.onclick=()=>goSection(b.dataset.nav);});
   const h=$id('nav-help');if(h)h.onclick=()=>{S.helpOpen=true;renderAll();};

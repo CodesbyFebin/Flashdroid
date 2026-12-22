@@ -16,6 +16,9 @@ export default [
       'data/**',
       'coverage/**',
       'docs/demo.html',
+      // Imported, dependency-free ESM workbench has its own syntax checks and 60 tests.
+      'flashforge/**',
+      'docs/firmware-lab/**',
       /* web/parts/*.js are fragments of one concatenated script, not modules —
          they reference each other's globals by design. The built file is what
          ships; scripts/build-web.mjs syntax-checks the concatenation. */

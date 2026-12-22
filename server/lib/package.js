@@ -237,7 +237,7 @@ async function inspectFile(filePath, { name = path.basename(filePath) } = {}) {
   const read = fs.readSync(fd, head, 0, 4096, 0);
   fs.closeSync(fd);
   const h = head.subarray(0, read);
-  if (h.readUInt32LE(0) === archive.SPARSE_MAGIC) {
+  if (h.length >= 4 && h.readUInt32LE(0) === archive.SPARSE_MAGIC) {
     const info = archive.sparseInfo(h.length >= 28 ? h : Buffer.concat([h, Buffer.alloc(28 - h.length)]));
     out.kind = 'sparse-image';
     out.partition = partitionFromName(name);

@@ -1,7 +1,7 @@
 {
   "name": "flashdroid-desktop",
   "productName": "FLASHDROID",
-  "version": "4.1.0",
+  "version": "5.0.0-rc.1",
   "description": "FLASHDROID — Android flashing, repair and diagnostics with a local backend",
   "author": "CodesbyFebin",
   "license": "Apache-2.0",
@@ -14,8 +14,8 @@
     "dist:all": "electron-builder -mwl"
   },
   "devDependencies": {
-    "electron": "^31.7.0",
-    "electron-builder": "^24.13.3"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "io.github.codesbyfebin.flashdroid",
@@ -23,6 +23,7 @@
     "copyright": "Apache-2.0 · CodesbyFebin",
     "files": [
       "main.js",
+      "server-control.js",
       "preload.js",
       "package.json"
     ],
@@ -64,5 +65,11 @@
       "category": "Utility",
       "synopsis": "Android flashing and repair with a local backend"
     }
+  },
+  "overrides": {
+    "minimatch": "11.0.21",
+    "plist": "5.0.1",
+    "semver": "7.8.6",
+    "tar": "8.0.2"
   }
 }

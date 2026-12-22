@@ -71,7 +71,7 @@ const child = control.startBackend({
 const up = await control.waitForHealth(`http://127.0.0.1:${port}`, { tries: 60, delay: 200 });
 check('backend answers /api/health on the chosen port', up === true);
 const health = await (await fetch(`http://127.0.0.1:${port}/api/health`)).json();
-check('health reports the app version', /^\d+\.\d+\.\d+$/.test(health.version), health.version);
+check('health reports the app version', health.version === require('../package.json').version, health.version);
 const page = await fetch(`http://127.0.0.1:${port}/`);
 check('UI is served', page.status === 200 && /<div id="root">/.test(await page.text()), String(page.status));
 check('child was started with ELECTRON_RUN_AS_NODE', !!child.pid && /listening on/.test(out), out.slice(0, 120));

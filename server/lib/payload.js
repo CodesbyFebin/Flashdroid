@@ -131,6 +131,39 @@ function parsePayload(filePath) {
     fs.readSync(fd, manifestBuf, 0, manifestSize, 24);
     const manifest = parseManifest(manifestBuf);
     const dataStart = 24 + manifestSize + sigSize;
+    const fileSize = fs.statSync(filePath).size;
+    if (
+      version !== 2 ||
+      dataStart > fileSize ||
+      !Number.isSafeInteger(manifest.blockSize) ||
+      manifest.blockSize < 512 ||
+      manifest.blockSize > 65536
+    )
+      throw new Error('Invalid payload geometry');
+    const names = new Set();
+    for (const part of manifest.partitions) {
+      if (!/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(part.name) || names.has(part.name))
+        throw new Error('Invalid or duplicate payload partition name');
+      names.add(part.name);
+      if (!Number.isSafeInteger(part.size) || part.size < 0 || part.size > 8 * 1024 ** 3)
+        throw new Error('Invalid payload partition size');
+      for (const op of part.ops) {
+        if (
+          !Number.isSafeInteger(op.dataOffset) ||
+          !Number.isSafeInteger(op.dataLength) ||
+          op.dataOffset < 0 ||
+          op.dataLength < 0 ||
+          op.dataLength > 128 * 1024 ** 2 ||
+          op.dataOffset + op.dataLength > fileSize - dataStart
+        )
+          throw new Error('Invalid payload operation range');
+        for (const e of op.extents) {
+          const end = (e.startBlock + e.numBlocks) * manifest.blockSize;
+          if (!Number.isSafeInteger(end) || e.startBlock < 0 || e.numBlocks < 1 || end > (part.size || 8 * 1024 ** 3))
+            throw new Error('Invalid payload extent');
+        }
+      }
+    }
     return { version, manifestSize, sigSize, dataStart, fileSize: fs.statSync(filePath).size, ...manifest };
   } finally {
     fs.closeSync(fd);
@@ -138,7 +171,7 @@ function parsePayload(filePath) {
 }
 
 /* ---------------- decompressors ---------------- */
-function decompress(bin, buf, maxBytes = 4 * 1024 * 1024 * 1024) {
+function decompress(bin, buf, maxBytes = 128 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, ['-dc'], { stdio: ['pipe', 'pipe', 'pipe'] });
     const chunks = [];
@@ -196,7 +229,7 @@ async function extractPayload(filePath, opts = {}) {
         }
       }
       const outPath = path.join(outDir, part.name + '.img');
-      const outFd = fs.openSync(outPath, 'w');
+      const outFd = fs.openSync(outPath, 'wx', 0o600);
       const declared =
         part.size ||
         part.ops.reduce(
@@ -242,9 +275,12 @@ async function extractPayload(filePath, opts = {}) {
           done++;
           onProgress(Math.round((done / totalOps) * 100), `extracting ${part.name}`);
         }
-      } finally {
+      } catch (error) {
         fs.closeSync(outFd);
+        fs.rmSync(outPath, { force: true });
+        throw error;
       }
+      fs.closeSync(outFd);
       const st = fs.statSync(outPath);
       const hash = crypto.createHash('sha256');
       await new Promise((res, rej) => {
@@ -255,6 +291,10 @@ async function extractPayload(filePath, opts = {}) {
       });
       const sha256 = hash.digest('hex');
       const ok = !part.hash || part.hash === sha256;
+      if (!ok) {
+        fs.unlinkSync(outPath);
+        throw new Error('Partition hash mismatch: ' + part.name);
+      }
       log(
         ok ? 'OKAY' : 'WARN',
         `${part.name}.img · ${st.size} bytes · sha256 ${sha256.slice(0, 16)}…${part.hash ? (ok ? ' · matches manifest' : ' · MISMATCH vs manifest ' + part.hash.slice(0, 16) + '…') : ''}`,

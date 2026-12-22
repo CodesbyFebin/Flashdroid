@@ -1,7 +1,7 @@
 FLASHDROID (Windows)
 
 1. Unzip this folder somewhere permanent (e.g. C:\Users\you\Flashdroid).
-2. Install Node.js 18+ from https://nodejs.org  (LTS installer, tick "add to PATH").
+2. Install Node.js 22.15+ from https://nodejs.org  (LTS installer, tick "add to PATH").
 3. Double-click Flashdroid.bat.
 
 A minimised "FLASHDROID backend" console window holds the local server; close it to

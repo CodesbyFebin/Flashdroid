@@ -48,6 +48,8 @@ function requireBuilt() {
 function stageApp(dest) {
   mkdir(dest);
   copy(path.join(ROOT, 'server'), path.join(dest, 'server'));
+  copy(path.join(ROOT, 'docs', 'firmware-lab'), path.join(dest, 'docs', 'firmware-lab'));
+  copy(path.join(ROOT, 'flashforge'), path.join(dest, 'flashforge'));
   copy(path.join(ROOT, 'web-app', 'dist'), path.join(dest, 'web-app', 'dist'));
   copy(path.join(ROOT, 'web'), path.join(dest, 'web'));
   for (const f of ['package.json', 'README.md', 'AUDIT.md', 'LICENSE']) {
@@ -61,7 +63,7 @@ function writeReadme(dir, os) {
   const needs =
     os === 'AllOS'
       ? 'This bundle also contains the Electron project (desktop/electron) and the full source.'
-      : 'This launcher needs Node.js 18+ installed (https://nodejs.org). The Electron build in the All-OS ZIP does not.';
+      : 'This launcher needs Node.js 22.15+ installed (https://nodejs.org). The Electron build in the All-OS ZIP does not.';
   fs.writeFileSync(
     path.join(dir, 'READ-ME-FIRST.txt'),
     `FLASHDROID v${VERSION} — ${os}
@@ -160,14 +162,30 @@ console.log(`building desktop bundles for v${VERSION}`);
   }
   copy(path.join(ROOT, 'web-app', 'dist'), path.join(root, 'web-app', 'dist'));
   copy(path.join(ROOT, 'docs'), path.join(root, 'docs'));
+  copy(path.join(ROOT, 'flashforge'), path.join(root, 'flashforge'));
+  copy(path.join(ROOT, 'server'), path.join(root, 'server'));
+  copy(path.join(ROOT, 'web', 'parts'), path.join(root, 'web', 'parts'));
+  for (const f of ['package-lock.json', 'web-app/package-lock.json', 'scripts/build-flashforge.mjs'])
+    copy(path.join(ROOT, f), path.join(root, f));
   writeReadme(root, 'AllOS');
   zip(root, `Flashdroid-AllOS-v${VERSION}.zip`);
 }
 
+/* Static hosting archive: no backend, no data directory, no device credentials. */
+const staticRoot = path.join(STAGE, 'hostinger');
+copy(path.join(ROOT, 'flashforge', 'public'), path.join(staticRoot, 'public_html'));
+const staticZip = path.join(OUT, `Flashdroid-Firmware-Lab-Hostinger-v${VERSION}.zip`);
+execFileSync('zip', ['-r', '-q', '-9', staticZip, 'public_html'], { cwd: staticRoot });
+const standalone = `Flashdroid-Firmware-Lab-Standalone-v${VERSION}.html`;
+copy(
+  path.join(ROOT, 'flashforge', 'dist', 'FlashForge-Ultimate-2.0-Standalone-HTML5.html'),
+  path.join(OUT, standalone),
+);
+
 /* ---------------- checksums ---------------- */
 const files = fs
   .readdirSync(OUT)
-  .filter((f) => f.endsWith('.zip'))
+  .filter((f) => f.endsWith('.zip') || f.endsWith('.html'))
   .sort();
 const sums = files
   .map((f) => {

@@ -37,6 +37,9 @@ jobs:
       - name: Lint (zero warnings allowed)
         run: npm run lint
 
+      - name: Dependency advisory audit
+        run: npm run audit
+
       - name: Typecheck the UI
         run: npm run typecheck
 
@@ -45,6 +48,9 @@ jobs:
 
       - name: Build both UIs
         run: npm run build
+
+      - name: Desktop backend control tests
+        run: npm run test:desktop
 
       - name: Build the desktop bundles
         run: node scripts/build-desktop.mjs
@@ -61,7 +67,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: flashdroid-bundles
-          path: dist-desktop/*.zip
+          path: |
+            dist-desktop/*.zip
+            dist-desktop/*.html
+            dist-desktop/SHA256SUMS.txt
 
   ui:
     name: browser tests
@@ -115,7 +124,7 @@ jobs:
         run: docker build -t flashdroid:ci .
       - name: Smoke test the image
         run: |
-          docker run -d --name fd -p 8756:8756 flashdroid:ci
+          docker run -d --name fd -p 127.0.0.1:8756:8756 flashdroid:ci
           for i in $(seq 1 30); do
             if curl -fsS -H 'x-flashdroid: 1' http://127.0.0.1:8756/api/health > /tmp/health.json; then break; fi
             sleep 1

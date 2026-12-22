@@ -22,6 +22,7 @@ const server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], 
     PATH: path.join(ROOT, 'tests', 'fakebin') + path.delimiter + process.env.PATH,
     PORT: String(PORT),
     FLASHDROID_DATA: DATA,
+    FLASHDROID_ENABLE_EXPERIMENTAL_WRITES: '1',
     FAKE_STATE_DIR: path.join(DATA, 'fake'),
   },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -56,6 +57,20 @@ const check = (n, c, d = '') => {
 const text = () => page.evaluate(() => document.body.innerText);
 
 try {
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    try {
+      const health = await fetch(`http://127.0.0.1:${PORT}/api/health`);
+      if (health.ok) {
+        ready = true;
+        break;
+      }
+    } catch {
+      /* server startup */
+    }
+    await sleep(100);
+  }
+  if (!ready) throw new Error('Local fixture server did not become ready');
   await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle2' });
   await sleep(2000);
 

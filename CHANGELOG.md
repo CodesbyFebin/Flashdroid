@@ -1,3 +1,11 @@
+# 5.0.0-rc.1 — Flashdroid Ultimate 5.0 (review candidate)
+
+- Integrate verified FlashForge Ultimate 2.0 RC1 source, dependency-free offline firmware lab, local companion, and separate static PWA.
+- Bind plans to selected device and artifact hashes; revalidate in serialized queue; restrict raw consoles to exact diagnostic commands.
+- Default-disable state-changing legacy operations and isolate training. Harden loopback Host/Origin, upload staging, extracted paths, payload bounds, receipts, and desktop navigation.
+- Fix CI browser dependency, Docker build-stage source, Electron helper packaging and release artifact/checksum workflow.
+- Preserve old release, legacy demo and native providers; hardware and remote deployment are not yet certified.
+
 # Changelog
 
 Versions before 3.0 were a browser-only single-file UI. From 3.0 the app is a React UI

@@ -14,12 +14,21 @@ const ios = require('./providers/ios');
 const samsung = require('./providers/samsung');
 const sim = require('./providers/sim');
 const pkgLib = require('./package');
+const guards = require('./request-safety');
 
-const VERSION = '4.1.0';
+const VERSION = require('../../package.json').version;
 const BUILD = new Date().toISOString().slice(0, 16).replace('T', ' ');
 
 const session = { device: null, at: null };
 
+const READ_ONLY = new Set([
+  'adb.backup',
+  'adb.pull',
+  'android.payload-extract',
+  'samsung.print-pit',
+  'ios.shsh-save',
+  'sim.demo',
+]);
 const RUNNERS = { ...android.runners, ...ios.runners, ...samsung.runners, ...sim.runners };
 
 function providerFor(kind) {
@@ -37,7 +46,13 @@ async function discover({ detail = false } = {}) {
     samsung.listSamsung().catch(() => []),
     samsung.listEdl().catch(() => []),
   ]);
-  return { android: a, ios: i, samsung: s, qualcomm: q, sim: sim.list() };
+  return {
+    android: a,
+    ios: i,
+    samsung: s,
+    qualcomm: q,
+    sim: process.env.FLASHDROID_ENABLE_TRAINING === '1' ? sim.list() : [],
+  };
 }
 
 async function resolveDevice(deviceId) {
@@ -76,6 +91,8 @@ function routes(router) {
         host: { platform: process.platform, node: process.version, cwd: process.cwd() },
         dataDir: store.DATA,
         edlEnabled: samsung.edlEnabled(),
+        experimentalWrites: process.env.FLASHDROID_ENABLE_EXPERIMENTAL_WRITES === '1',
+        trainingEnabled: process.env.FLASHDROID_ENABLE_TRAINING === '1',
         tools: list,
         ready: {
           android:
@@ -143,20 +160,17 @@ function routes(router) {
       const body = await readJson(req);
       const serial = body.serial || (session.device && session.device.serial);
       if (!serial) return fail(res, 400, 'no fastboot serial — connect a device in bootloader mode first');
-      const args = Array.isArray(body.args)
+      let args = Array.isArray(body.args)
         ? body.args.map(String)
         : String(body.cmd || '')
             .split(/\s+/)
             .filter(Boolean);
-      const ALLOWED = /^(getvar|devices|--version|help|oem device-info|oem unlock-check|flashing get_unlock_ability)/;
-      const joined = args.join(' ');
-      if (!ALLOWED.test(joined)) {
-        return fail(
-          res,
-          400,
-          `raw console is limited to read-only fastboot commands (got "${joined}"). Use an operation (plan → confirm) for anything that writes.`,
-        );
-      }
+      if (args.length === 1 && /^getvar:[a-zA-Z0-9_.:-]+$/.test(args[0])) args = ['getvar', args[0].slice(7)];
+      if (!guards.serialName(serial) || !guards.fastbootReadOnly(args))
+        return fail(res, 400, 'Only exact read-only Fastboot commands are allowed');
+      const device = await resolveDevice('fastboot:' + serial);
+      if (!device || !['fastboot', 'fastbootd'].includes(device.transport))
+        return fail(res, 409, 'Fastboot target is not connected');
       const out = await android.fastbootRaw(serial, args);
       sendJson(res, 200, { ok: out.code === 0, ...out });
     }),
@@ -172,15 +186,14 @@ function routes(router) {
       if (!cmd) return fail(res, 400, 'command is required');
       /* Read-only shell: writes/deletes/installs must go through a planned job so
        the safety gates and the receipt chain always apply. */
-      const BLOCKED =
-        /(^|[;&|]\s*)(rm|mv|dd|mkfs|format|reboot\s+(?!$)|pm\s+(uninstall|install|clear)|fastboot|flash|sideload|setprop\s+ro\.)/;
-      if (BLOCKED.test(cmd)) {
+      if (!guards.serialName(serial) || !guards.adbReadOnly(cmd))
         return fail(
           res,
           400,
-          'this shell is read-only. State-changing commands run as planned jobs (debloat, push/pull, sideload) so they are gated and receipted.',
+          'Only allowlisted read-only ADB diagnostics are permitted; use a reviewed job for changes.',
         );
-      }
+      const device = await resolveDevice('adb:' + serial);
+      if (!device || device.state !== 'device') return fail(res, 409, 'ADB target is not authorized and connected');
       const out = await android.adbShell(serial, cmd);
       sendJson(res, 200, { ok: out.code === 0, ...out });
     }),
@@ -268,20 +281,36 @@ function routes(router) {
       const body = await readJson(req);
       const kind = String(body.kind || '');
       const op = safety.OPS[kind];
-      if (!op) return fail(res, 400, `unknown operation "${kind}"`);
-      const params = body.params && typeof body.params === 'object' ? body.params : {};
+      if (!Object.hasOwn(safety.OPS, kind)) return fail(res, 400, `unknown operation "${kind}"`);
+      const params =
+        body.params && typeof body.params === 'object' && !Array.isArray(body.params) ? { ...body.params } : {};
+      if (!READ_ONLY.has(kind) && process.env.FLASHDROID_ENABLE_EXPERIMENTAL_WRITES !== '1')
+        return fail(res, 403, 'Experimental device writes are disabled on this host');
+      // Preserve the legacy and React nested artifact references, but resolve and
+      // bind them identically to top-level references. Conflicting references fail.
+      if (body.fileId && params.fileId && body.fileId !== params.fileId)
+        return fail(res, 400, 'Conflicting file references');
+      if (body.serverFile && params.serverFile && body.serverFile !== params.serverFile)
+        return fail(res, 400, 'Conflicting extracted file references');
+      const fileId = body.fileId || params.fileId;
+      const serverFile = body.serverFile || params.serverFile;
+      if (fileId && serverFile) return fail(res, 400, 'Choose only one artifact reference');
+      delete params.fileId;
+      delete params.serverFile;
       const deviceId = body.deviceId || (session.device && session.device.id);
       const device = deviceId ? await resolveDevice(deviceId) : null;
-      let file = body.fileId ? store.fileById(body.fileId) : null;
-      if (body.fileId && !file) return fail(res, 404, 'uploaded file not found — re-upload it');
+      if (device && device.transport === 'sim' && kind !== 'sim.demo')
+        return fail(res, 400, 'Training devices cannot execute real operations');
+      guards.validateTarget(op, device, params);
+      guards.validateParams(kind, params, safety.PROTECTED_PARTITIONS);
+      if (kind === 'qualcomm.flash' && (!params.loaderId || !params.rawprogramId))
+        return fail(res, 400, 'EDL requires loader and rawprogram uploads');
+      let file = fileId ? store.fileById(fileId) : null;
+      if (fileId && !file) return fail(res, 404, 'uploaded file not found — re-upload it');
       /* A partition image already extracted from a payload lives in data/extracted. */
-      if (!file && body.serverFile) {
-        const p = path.resolve(String(body.serverFile));
-        if (!p.startsWith(store.DATA + path.sep) || !fs.existsSync(p))
-          return fail(res, 400, 'serverFile must point at an image inside the Flashdroid data directory');
-        const st = fs.statSync(p);
-        file = { id: 'server:' + path.basename(p), name: path.basename(p), path: p, size: st.size };
-        params.serverFile = p;
+      if (!file && serverFile) {
+        file = guards.extractedFile(store.DATA, serverFile);
+        params.serverFile = file.path;
       }
       let pkg = null;
       if (file && file.path) {
@@ -302,8 +331,8 @@ function routes(router) {
         file.sha256 = sha256;
         if (body.expectedSha256) params.expectedSha256 = String(body.expectedSha256).toLowerCase();
         if (body.hashAcknowledged) params.hashAcknowledged = true;
-        if (body.fileId) {
-          params.fileId = body.fileId;
+        if (fileId) {
+          params.fileId = fileId;
           params.fileName = file.name;
           params.fileSize = file.size;
         }
@@ -311,9 +340,24 @@ function routes(router) {
       if (body.batteryAcknowledged) params.batteryAcknowledged = true;
       if (body.antiRollback) params.antiRollback = String(body.antiRollback);
       if (body.expectCodename) params.expectCodename = String(body.expectCodename);
-      if (!params.serial && device && device.serial) params.serial = device.serial;
-      if (!params.udid && device && device.udid) params.udid = device.udid;
 
+      const extraFileIds =
+        kind === 'samsung.flash'
+          ? params.partitions.map((p) => p.fileId)
+          : kind === 'qualcomm.flash'
+            ? [params.loaderId, params.rawprogramId, params.patchId].filter(Boolean)
+            : [];
+      delete params.extraArtifactHashes;
+      if (extraFileIds.length) {
+        params.extraArtifactHashes = {};
+        for (const id of extraFileIds) {
+          const extra = store.fileById(id);
+          if (!extra) return fail(res, 404, 'Referenced firmware artifact not uploaded');
+          params.extraArtifactHashes[id] = await store.hashFile(extra.path);
+        }
+      }
+      if (kind === 'ios.restore' && params.latest && file)
+        return fail(res, 400, 'Select either an explicit IPSW or latest signed firmware, not both');
       const plan = safety.createPlan({ kind, params, device, file, consent: body.consent || {}, pkg });
       if (plan.blocked.length) {
         const reasons = plan.gates
@@ -333,11 +377,13 @@ function routes(router) {
       const body = await readJson(req);
       const plan = safety.consumePlan(String(body.planId || ''), body.word, body.params);
       const device = await resolveDevice(plan.device && plan.device.id);
-      if (!device) return fail(res, 409, 'the device from this plan is no longer connected — nothing was executed');
+      if (!device && safety.OPS[plan.kind].transport !== 'any')
+        return fail(res, 409, 'the device from this plan is no longer connected — nothing was executed');
       /* Execution-time re-check: the plan was made up to 10 minutes ago, so the
        battery and the device identity are read again right now. */
       if (
         plan.op.destructive &&
+        device &&
         device.battery !== null &&
         device.battery !== undefined &&
         Number(device.battery) < safety.MIN_BATTERY
@@ -352,16 +398,48 @@ function routes(router) {
       if (plan.params.fileId && !file)
         return fail(res, 409, 'the uploaded image is gone from the server — re-upload and re-plan');
       if (!file && plan.params.serverFile) {
-        const p = path.resolve(plan.params.serverFile);
-        if (!p.startsWith(store.DATA + path.sep) || !fs.existsSync(p))
-          return fail(res, 409, 'the extracted image is gone from disk — extract it again');
-        file = { id: 'server:' + path.basename(p), name: path.basename(p), path: p, size: fs.statSync(p).size };
+        file = guards.extractedFile(store.DATA, plan.params.serverFile);
       }
       if (file) file.sha256 = await store.hashFile(file.path);
+      if ((plan.artifactSha256 || null) !== (file?.sha256 || null))
+        return fail(res, 409, 'Artifact changed after review — create a new plan');
       const runner = RUNNERS[plan.kind];
       if (!runner) return fail(res, 400, `no runner for ${plan.kind}`);
       const job = jobs.create(plan.kind, plan.op.label, { params: plan.params, device, planId: plan.id });
-      jobs.start(job, (j, ctx) => runner(j, ctx, file));
+      jobs.start(job, async (j, ctx) => {
+        const fresh = plan.device ? await resolveDevice(plan.device.id) : null;
+        guards.validateTarget(safety.OPS[plan.kind], fresh, { ...plan.params });
+        if (
+          plan.device &&
+          (!fresh ||
+            fresh.transport !== plan.device.transport ||
+            (fresh.codename || fresh.productType || fresh.model || fresh.serial || fresh.udid || fresh.port) !==
+              plan.device.name)
+        ) {
+          throw new Error('Device identity or transport changed while queued; re-plan');
+        }
+        for (const [id, hash] of Object.entries(plan.params.extraArtifactHashes || {})) {
+          const extra = store.fileById(id);
+          if (!extra || (await store.hashFile(extra.path)) !== hash)
+            throw new Error('Referenced artifact changed while queued; re-plan');
+        }
+        if (Date.now() >= plan.expiresAt) throw new Error('Plan expired while queued; re-plan');
+        if (file && (await store.hashFile(file.path)) !== plan.artifactSha256)
+          throw new Error('Artifact changed while queued; re-plan');
+        const checks = safety.createPlan({
+          kind: plan.kind,
+          params: plan.params,
+          device: fresh,
+          file,
+          consent: plan.consent,
+          pkg: file ? await pkgLib.inspectFile(file.path, { name: file.name }) : null,
+        });
+        safety.plans.delete(checks.id);
+        if (checks.blocked.length)
+          throw new Error('Fresh safety gates refused execution: ' + checks.blocked.join(', '));
+        j.device = fresh;
+        return runner(j, ctx, file);
+      });
       sendJson(res, 202, {
         ok: true,
         job: jobs.publicJob(job),

@@ -710,7 +710,7 @@ export const Settings: React.FC<{ rain: boolean; setRain: (v: boolean) => void }
         </p>
       </Card>
       <Card className="lg:col-span-2">
-        <Head icon={<Download size={13} />} right={<Pill tone="green">v{health?.version || '4.1.0'}</Pill>}>
+        <Head icon={<Download size={13} />} right={<Pill tone="green">v{health?.version || '5.0.0-rc.1'}</Pill>}>
           Desktop builds
         </Head>
         <p className="mb-2 text-[11px] text-muted">

@@ -9,18 +9,19 @@
 # iOS needs more than a device node (usbmuxd); run the backend on the host for that.
 
 # ---- build the UI ----
-FROM node:20-alpine AS ui
+FROM node:24-alpine AS ui
 WORKDIR /app
 COPY web-app/package*.json web-app/
 RUN cd web-app && npm ci --no-audit --no-fund
 COPY web-app/ web-app/
 COPY web/parts/ web/parts/
 COPY scripts/ scripts/
+COPY flashforge/ flashforge/
 COPY package.json ./
-RUN cd web-app && npm run build && cd .. && node scripts/build-web.mjs
+RUN cd web-app && npm run build && cd .. && node scripts/build-web.mjs && node scripts/build-flashforge.mjs
 
 # ---- runtime ----
-FROM node:20-alpine
+FROM node:24-alpine
 LABEL org.opencontainers.image.title="FLASHDROID" \
       org.opencontainers.image.description="Android flashing, repair and diagnostics with a local backend" \
       org.opencontainers.image.licenses="Apache-2.0"
@@ -37,10 +38,12 @@ RUN apk add --no-cache \
 ENV NODE_ENV=production \
     PORT=8756 \
     HOST=0.0.0.0 \
+    FLASHDROID_ALLOW_CONTAINER_BIND=1 \
     FLASHDROID_DATA=/data
 
 WORKDIR /app
-COPY --from=ui /app/server ./server
+COPY server/ ./server
+COPY --from=ui /app/docs/firmware-lab ./docs/firmware-lab
 COPY --from=ui /app/web-app/dist ./web-app/dist
 COPY --from=ui /app/web ./web
 COPY package.json ./

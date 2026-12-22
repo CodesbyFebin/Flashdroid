@@ -12,9 +12,9 @@ die() { printf '\033[38;5;203m%s\033[0m\n' "$*" >&2; read -r -p "press return to
 # Finder-launched scripts get a bare PATH; add the usual suspects.
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
-command -v node >/dev/null 2>&1 || die "Node.js 18+ is required. Install it from https://nodejs.org or 'brew install node'."
-node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' \
-  || die "Node.js $(node -v) is too old — FLASHDROID needs 18 or newer."
+command -v node >/dev/null 2>&1 || die "Node.js 22.15+ is required. Install it from https://nodejs.org or 'brew install node'."
+node -e 'process.exit((()=>{const [m,n]=process.versions.node.split(".").map(Number);return m>22||m===22&&n>=15?0:1})())' \
+  || die "Node.js $(node -v) is too old — FLASHDROID needs 22.15 or newer."
 
 [ -f "$APP/server/index.js" ] || die "app/server/index.js is missing — unzip the whole archive."
 

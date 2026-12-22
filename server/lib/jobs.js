@@ -132,7 +132,7 @@ function start(job, runner) {
     try {
       result = await runner(job, ctx);
       job.status = ctx.signal.aborted ? 'cancelled' : 'done';
-      job.progress = 100;
+      if (job.status === 'done') job.progress = 100;
       job.phase = job.status === 'done' ? 'finished' : 'cancelled';
     } catch (e) {
       error = e && e.message ? e.message : String(e);
