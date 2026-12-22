@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, nowTime } from './api';
-import type { Consent, Device, Devices, Gate, Health, Job, Pkg, Plan, Receipt } from './api';
+import type { Consent, Device, Devices, Gate, Health, Job, Pkg, Plan, Receipt, UsbEntry, UsbEvent } from './api';
 
 export type LogLevel = 'OK' | 'INFO' | 'WARN' | 'ERR' | 'CMD' | 'SYS';
 export type LogLine = { id: number; time: string; level: LogLevel; msg: string };
@@ -33,6 +33,9 @@ type Ctx = {
   health: Health | null;
   online: boolean;
   devices: Devices;
+  usb: UsbEntry[];
+  usbSource: string | null;
+  live: boolean;
   device: Device | null;
   connect: (id: string) => Promise<void>;
   disconnect: () => Promise<void>;
@@ -106,6 +109,9 @@ let logId = 0;
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [health, setHealth] = useState<Health | null>(null);
   const [devices, setDevices] = useState<Devices>({ android: [], ios: [], samsung: [], qualcomm: [] });
+  const [usb, setUsb] = useState<UsbEntry[]>([]);
+  const [usbSource, setUsbSource] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
   const [device, setDevice] = useState<Device | null>(null);
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [job, setJob] = useState<Job | null>(null);
@@ -147,6 +153,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const d = await api.devices();
       setDevices(d.devices);
+      if (d.usb) setUsb(d.usb);
+      if (d.usbSource) setUsbSource(d.usbSource);
       setDevice((cur) => {
         if (!cur) return cur;
         const all = [...d.devices.android, ...d.devices.ios, ...d.devices.samsung, ...d.devices.qualcomm];
@@ -177,6 +185,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const d = await api.devices();
         if (!alive) return;
         setDevices(d.devices);
+        if (d.usb) setUsb(d.usb);
+        if (d.usbSource) setUsbSource(d.usbSource);
         const n =
           d.devices.android.length + d.devices.ios.length + d.devices.samsung.length + d.devices.qualcomm.length;
         push('SYS', `${n} real device(s) on USB`);
@@ -184,12 +194,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         push('ERR', 'backend offline: real flashing disabled. Start it with: node server/index.js');
       }
     })();
-    const t = setInterval(refresh, 6000);
+    /* Live updates: the server pushes a `devices` frame whenever a transport appears or
+       disappears, or the OS reports a USB connect/disconnect. SSE is the fast path; the
+       interval is a safety net for a proxy that buffers the stream. */
+    let source: EventSource | null = null;
+    try {
+      source = new EventSource('/api/events');
+      source.addEventListener('open', () => {
+        if (alive) setLive(true);
+      });
+      source.addEventListener('error', () => {
+        if (alive) setLive(false);
+      });
+      source.addEventListener('devices', (ev) => {
+        if (!alive) return;
+        try {
+          const frame = JSON.parse((ev as MessageEvent).data) as {
+            devices: Devices;
+            usb?: UsbEntry[];
+            usbSource?: string;
+            events?: UsbEvent[];
+          };
+          if (frame.devices) setDevices(frame.devices);
+          if (frame.usb) setUsb(frame.usb);
+          if (frame.usbSource) setUsbSource(frame.usbSource);
+          for (const e of frame.events || []) {
+            const verb = e.type === 'usb-connected' ? 'connected' : 'disconnected';
+            push(e.phoneLikely ? 'OK' : 'INFO', `USB ${verb}: ${e.name} (${e.vendorId}:${e.productId})`);
+            if (e.phoneLikely) toast(`USB ${verb}: ${e.name}`);
+          }
+        } catch {
+          /* a malformed frame is not worth a toast */
+        }
+      });
+    } catch {
+      /* EventSource unavailable — the interval below still keeps the view current */
+    }
+
+    const t = setInterval(refresh, 15000);
     return () => {
       alive = false;
       clearInterval(t);
+      source?.close();
     };
-  }, [push, refresh]);
+  }, [push, refresh, toast]);
 
   useEffect(() => {
     setConsentState((c) =>
@@ -443,6 +491,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       health,
       online: !!health,
       devices,
+      usb,
+      usbSource,
+      live,
       device,
       connect,
       disconnect,

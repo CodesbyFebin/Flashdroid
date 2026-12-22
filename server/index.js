@@ -151,19 +151,62 @@ const server = http.createServer(async (req, res) => {
   return sendText(res, 405, 'method not allowed');
 });
 
-/* ---------- device watcher ---------- */
-let lastSignature = '';
+/* ---------- device watcher ----------
+ * Two independent views, both read-only:
+ *   1. transports  — adb / fastboot / libimobiledevice, i.e. what can be operated on
+ *   2. USB bus     — the OS device tree, which sees a plugged phone before (and
+ *                    without) ADB authorisation
+ * Neither authorises a device, and nothing here can start a job.
+ */
+const WATCH_MS = Number(process.env.FLASHDROID_WATCH_MS || 2000);
+let lastTransportSig = '';
+let lastUsb = [];
+let watcherState = { intervalMs: WATCH_MS, scans: 0, lastScanAt: null, usbSource: null, usbError: null };
+
+function transportSig(d) {
+  const flat = [...d.android, ...d.ios, ...d.samsung, ...d.qualcomm];
+  return crypto
+    .createHash('sha1')
+    .update(flat.map((x) => x.id + ':' + x.transport + ':' + (x.state || '')).join('|'))
+    .digest('hex');
+}
+
+api.setWatcher(() => ({ ...watcherState, transports: lastTransportSig ? 'seen' : 'pending', usbEntries: lastUsb.length }));
+
 async function pollDevices() {
   try {
-    const d = await api.discover();
-    const flat = [...d.android, ...d.ios, ...d.samsung, ...d.qualcomm];
-    const sig = crypto
-      .createHash('sha1')
-      .update(flat.map((x) => x.id + ':' + x.transport + ':' + (x.state || '')).join('|'))
-      .digest('hex');
-    if (sig !== lastSignature) {
-      lastSignature = sig;
-      hub.emit('devices', { devices: d, at: new Date().toISOString() });
+    const [devices, inventory] = await Promise.all([api.discover(), api.usbInventory()]);
+    watcherState = {
+      ...watcherState,
+      scans: watcherState.scans + 1,
+      lastScanAt: new Date().toISOString(),
+      usbSource: inventory.source,
+      usbError: inventory.error,
+    };
+
+    const sig = transportSig(devices);
+    const transportChanged = sig !== lastTransportSig;
+    const usbEvents = api.usbDiff(lastUsb, inventory.entries);
+
+    if (transportChanged || usbEvents.length) {
+      lastTransportSig = sig;
+      lastUsb = inventory.entries;
+      hub.emit('devices', {
+        devices,
+        usb: inventory.entries,
+        usbSource: inventory.source,
+        events: usbEvents.map((e) => ({
+          type: 'usb-' + e.type,
+          at: new Date().toISOString(),
+          name: e.entry.name,
+          kind: e.entry.kind,
+          vendorId: e.entry.vendorId,
+          productId: e.entry.productId,
+          phoneLikely: e.entry.phoneLikely,
+        })),
+        watcher: watcherState,
+        at: new Date().toISOString(),
+      });
     }
   } catch (e) {
     hub.emit('log', { level: 'WARN', msg: 'device poll failed: ' + e.message });
@@ -184,8 +227,9 @@ server.listen(PORT, HOST, () => {
   if (!fs.existsSync(path.join(DIST, 'flashdroid-legacy-4.0.html'))) {
     console.log('legacy single-file UI missing — run: npm run build');
   }
+  console.log(`device watcher: ${WATCH_MS} ms · transports + OS USB inventory (read-only)`);
   pollDevices();
-  setInterval(pollDevices, 4000).unref();
+  setInterval(pollDevices, WATCH_MS).unref();
 });
 
 const shutdown = (signal) => {
