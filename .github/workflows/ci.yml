@@ -18,12 +18,19 @@ jobs:
     name: lint · typecheck · tests
     runs-on: ubuntu-latest
     steps:
-      # Test the immutable PR head instead of a transient synthetic merge ref.
+      # Resolve the named PR head ref, then assert the exact event revision.
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
           persist-credentials: false
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$EXPECTED_HEAD" || { echo "Checked-out revision differs from the event head"; exit 1; }
 
       - uses: actions/setup-node@v4
         with:
@@ -81,12 +88,19 @@ jobs:
     name: browser tests
     runs-on: ubuntu-latest
     steps:
-      # Test the immutable PR head instead of a transient synthetic merge ref.
+      # Resolve the named PR head ref, then assert the exact event revision.
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
           persist-credentials: false
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$EXPECTED_HEAD" || { echo "Checked-out revision differs from the event head"; exit 1; }
 
       - uses: actions/setup-node@v4
         with:
@@ -129,12 +143,19 @@ jobs:
     name: docker image builds
     runs-on: ubuntu-latest
     steps:
-      # Test the immutable PR head instead of a transient synthetic merge ref.
+      # Resolve the named PR head ref, then assert the exact event revision.
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
           persist-credentials: false
+      - name: Verify checked-out revision
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$EXPECTED_HEAD" || { echo "Checked-out revision differs from the event head"; exit 1; }
       - name: Build image
         run: docker build -t flashdroid:ci .
       - name: Smoke test the image
