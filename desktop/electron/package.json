@@ -71,7 +71,11 @@
       ],
       "icon": "../icons/icon-512.png",
       "category": "Utility",
-      "synopsis": "Android flashing and repair with a local backend"
+      "synopsis": "Android flashing and repair with a local backend",
+      "maintainer": "CodesbyFebin <CodesbyFebin@users.noreply.github.com>"
+    },
+    "deb": {
+      "maintainer": "CodesbyFebin <CodesbyFebin@users.noreply.github.com>"
     }
   }
 }
