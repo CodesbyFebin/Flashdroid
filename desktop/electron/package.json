@@ -23,6 +23,7 @@
     "copyright": "Apache-2.0 · CodesbyFebin",
     "files": [
       "main.js",
+      "server-control.js",
       "preload.js",
       "package.json"
     ],
