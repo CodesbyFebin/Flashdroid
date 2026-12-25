@@ -48,7 +48,10 @@ const BOOTLOADER_PIDS = new Set([
 ]);
 const EDL_PIDS = new Set(['9008', '901d']); // Qualcomm EDL 9008
 
-const hex = (v) => String(v || '').toLowerCase().replace(/^0x/, '').padStart(4, '0').slice(-4);
+const hex = (v) => {
+  const match = String(v || '').trim().match(/^(?:0x)?([0-9a-f]{1,4})(?:\s|$)/i);
+  return match ? match[1].toLowerCase().padStart(4, '0') : '0000';
+};
 
 function classify(vendorId, productId, name = '') {
   const vid = hex(vendorId);
@@ -109,7 +112,8 @@ function flattenProfiler(node, out = []) {
 
 function parseDarwin(json) {
   const root = typeof json === 'string' ? JSON.parse(json) : json;
-  const list = root.SPUSBDataType || root['SPUSBDataType'] || [];
+  if (!root || !Array.isArray(root.SPUSBDataType)) throw new Error('invalid USB profiler inventory');
+  const list = root.SPUSBDataType;
   return flattenProfiler(list).map(normalise);
 }
 
@@ -179,7 +183,7 @@ async function inventory() {
   }
 
   if (process.platform === 'darwin') {
-    const out = await run('system_profiler', ['SPUSBDataType', '-json', '-detailLevel', 'mini'], 6000);
+    const out = await run('/usr/sbin/system_profiler', ['SPUSBDataType', '-json', '-detailLevel', 'mini'], 6000);
     if (!out) return { entries: [], source: 'system_profiler', error: 'system_profiler returned nothing' };
     try {
       return { entries: parseDarwin(out), source: 'system_profiler' };
