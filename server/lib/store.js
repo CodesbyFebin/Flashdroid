@@ -144,10 +144,23 @@ function lastReceipt() {
 
 function appendReceipt(entry) {
   ensureDirs();
+  const verified = verifyChain();
+  if (!verified.ok) throw new Error('Cannot append to invalid receipt ledger');
   const prev = lastReceipt();
   const seq = prev ? prev.seq + 1 : 1;
   const prevHash = prev ? prev.hash : 'GENESIS';
-  const body = { seq, at: new Date().toISOString(), ...entry, prevHash };
+  const body = { ...entry, seq, at: new Date().toISOString(), prevHash };
+  delete body.hash;
+  delete body.signature;
+  const keyPath = process.env.FLASHDROID_RECEIPT_PRIVATE_KEY_FILE;
+  if (keyPath) {
+    if (!process.env.FLASHDROID_RECEIPT_PUBLIC_KEY_FILE) throw new Error('Receipt public key required');
+    const key = fs.readFileSync(keyPath);
+    const payload = Buffer.from(canonical(body));
+    const signature = require('./trust').signReceipt(payload, key);
+    if (!require('./trust').verifyDetached(payload, signature, fs.readFileSync(process.env.FLASHDROID_RECEIPT_PUBLIC_KEY_FILE))) throw new Error('Receipt key mismatch');
+    body.signature = signature.toString('base64');
+  }
   /* The hash covers the receipt body exactly as written, minus the hash field. */
   const hash = sha256Hex(canonical(body));
   const receipt = { ...body, hash };
@@ -165,6 +178,9 @@ function verifyChain() {
     return { ok: false, reason: 'receipt ledger unreadable or malformed' };
   }
   let prevHash = 'GENESIS';
+  let signed = 0;
+  const publicKeyPath = process.env.FLASHDROID_RECEIPT_PUBLIC_KEY_FILE;
+  const publicKey = publicKeyPath ? fs.readFileSync(publicKeyPath) : null;
   for (let i = 0; i < all.length; i++) {
     const r = all[i];
     if (!r || typeof r !== 'object' || r.seq !== i + 1)
@@ -175,9 +191,15 @@ function verifyChain() {
       return { ok: false, at: r.seq, reason: `receipt ${r.seq}: prevHash does not match receipt ${r.seq - 1}` };
     if (expect !== hash)
       return { ok: false, at: r.seq, reason: `receipt ${r.seq}: content hash mismatch (record altered)` };
+    if (rest.signature !== undefined) {
+      const { signature, ...payload } = rest;
+      if (!publicKey || typeof signature !== 'string' || !require('./trust').verifyDetached(Buffer.from(canonical(payload)), Buffer.from(signature, 'base64'), publicKey))
+        return { ok: false, at: r.seq, reason: 'receipt signature not trusted' };
+      signed++;
+    }
     prevHash = hash;
   }
-  return { ok: true, count: all.length, head: prevHash };
+  return { ok: true, count: all.length, head: prevHash, signed, unsigned: all.length - signed };
 }
 
 /* ---------- small settings blob (profiles, consent history) ---------- */

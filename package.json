@@ -15,7 +15,7 @@
     "build:ui": "cd web-app && npm run build",
     "build:legacy": "node scripts/build-web.mjs",
     "build:desktop": "node scripts/build-desktop.mjs",
-    "test": "node tests/units.mjs && node tests/e2e.mjs && node tests/usb.test.mjs",
+    "test": "node tests/units.mjs && node tests/e2e.mjs && node tests/usb.test.mjs && npm run test:trust",
     "test:unit": "node tests/units.mjs",
     "test:stack": "node tests/e2e.mjs",
     "test:ui": "node tests/ui-smoke.mjs && node tests/ui-flash.mjs && node tests/ui-package.mjs && node tests/ui-suites.mjs",
@@ -29,7 +29,8 @@
     "audit": "npm audit --omit=dev --audit-level=moderate && cd web-app && npm audit --audit-level=moderate",
     "audit:fix": "npm audit fix && cd web-app && npm audit fix",
     "ci": "npm run lint && npm run typecheck && npm test",
-    "test:usb": "node tests/usb.test.mjs"
+    "test:usb": "node tests/usb.test.mjs",
+    "test:trust": "node --test server/test/trust.test.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
