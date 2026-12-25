@@ -17,6 +17,7 @@ COPY web-app/ web-app/
 COPY server/ server/
 COPY web/parts/ web/parts/
 COPY scripts/ scripts/
+COPY server/ server/
 COPY package.json ./
 RUN cd web-app && npm run build && cd .. && node scripts/build-web.mjs
 
