@@ -3,7 +3,6 @@
    payload, then flash an extracted image through the typed-word gate. */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';

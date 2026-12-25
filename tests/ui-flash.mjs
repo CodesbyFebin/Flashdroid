@@ -3,7 +3,6 @@
    typed FLASH → job → receipt chain. Fake USB toolchain, real server. */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { fileURLToPath } from 'node:url';
