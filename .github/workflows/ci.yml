@@ -34,6 +34,13 @@ jobs:
           git checkout -q FETCH_HEAD
           git log -1 --format='checked out %H %s'
 
+      - name: Verify checkout identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA" && echo "HEAD matches the event commit"
+
+
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -97,6 +104,13 @@ jobs:
           git checkout -q FETCH_HEAD
           git log -1 --format='checked out %H %s'
 
+      - name: Verify checkout identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA" && echo "HEAD matches the event commit"
+
+
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -153,6 +167,13 @@ jobs:
           git -c protocol.version=2 fetch -q --depth=1 origin "$REF"
           git checkout -q FETCH_HEAD
           git log -1 --format='checked out %H %s'
+
+      - name: Verify checkout identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA" && echo "HEAD matches the event commit"
+
       - name: Build image
         run: docker build -t flashdroid:ci .
       - name: Smoke test the image
