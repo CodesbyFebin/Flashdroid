@@ -25,11 +25,11 @@ jobs:
           node scripts/build-web.mjs
       - name: Build launcher bundles
         run: node scripts/build-desktop.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: flashdroid-bundles
           path: dist-desktop/*.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: flashdroid-checksums
           path: dist-desktop/SHA256SUMS.txt
@@ -78,7 +78,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: |
