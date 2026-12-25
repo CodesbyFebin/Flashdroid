@@ -51,6 +51,7 @@ class Hub {
     this.clients = new Set();
   }
   attach(req, res) {
+    if (this.clients.size >= 64) return sendJson(res, 503, { ok: false, error: 'too many event streams' });
     res.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-store',
@@ -76,7 +77,7 @@ class Hub {
     const frame = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
     for (const c of this.clients) {
       try {
-        c.res.write(frame);
+        if (!c.res.write(frame)) c.res.destroy();
       } catch {
         this.clients.delete(c);
       }

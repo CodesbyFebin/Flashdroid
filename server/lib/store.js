@@ -156,10 +156,19 @@ function appendReceipt(entry) {
 }
 
 function verifyChain() {
-  const all = readReceipts();
+  let all;
+  try {
+    all = fs.existsSync(RECEIPTS)
+      ? fs.readFileSync(RECEIPTS, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
+      : [];
+  } catch {
+    return { ok: false, reason: 'receipt ledger unreadable or malformed' };
+  }
   let prevHash = 'GENESIS';
   for (let i = 0; i < all.length; i++) {
     const r = all[i];
+    if (!r || typeof r !== 'object' || r.seq !== i + 1)
+      return { ok: false, at: i + 1, reason: 'invalid receipt sequence' };
     const { hash, ...rest } = r;
     const expect = sha256Hex(canonical(rest));
     if (r.prevHash !== prevHash)

@@ -133,7 +133,10 @@ function transportSig(d) {
     .digest('hex');
 }
 
+let polling = false;
 async function pollDevices() {
+  if (polling) return;
+  polling = true;
   try {
     const [devices, inventory] = await Promise.all([api.discover(), api.usbInventory()]);
     watcherState = {
@@ -146,14 +149,15 @@ async function pollDevices() {
 
     const sig = transportSig(devices);
     const transportChanged = sig !== lastTransportSig;
-    const usbEvents = api.usbDiff(lastUsb, inventory.entries);
+    const usbEntries = inventory.error ? lastUsb : inventory.entries;
+    const usbEvents = api.usbDiff(lastUsb, usbEntries);
 
     if (transportChanged || usbEvents.length) {
       lastTransportSig = sig;
-      lastUsb = inventory.entries;
+      lastUsb = usbEntries;
       hub.emit('devices', {
         devices,
-        usb: inventory.entries,
+        usb: usbEntries,
         usbSource: inventory.source,
         events: usbEvents.map((e) => ({
           type: 'usb-' + e.type,
@@ -170,6 +174,8 @@ async function pollDevices() {
     }
   } catch (e) {
     hub.emit('log', { level: 'WARN', msg: 'device poll failed: ' + e.message });
+  } finally {
+    polling = false;
   }
 }
 

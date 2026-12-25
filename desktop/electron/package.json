@@ -2,7 +2,15 @@
   "name": "flashdroid-desktop",
   "productName": "FLASHDROID",
   "version": "4.1.0",
-  "description": "FLASHDROID — Android flashing, repair and diagnostics with a local backend",
+  "description": "FLASHDROID \u2014 Android flashing, repair and diagnostics with a local backend",
+  "homepage": "https://github.com/CodesbyFebin/Flashdroid#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodesbyFebin/Flashdroid.git"
+  },
+  "bugs": {
+    "url": "https://github.com/CodesbyFebin/Flashdroid/issues"
+  },
   "author": "CodesbyFebin",
   "license": "Apache-2.0",
   "main": "main.js",
@@ -20,9 +28,10 @@
   "build": {
     "appId": "io.github.codesbyfebin.flashdroid",
     "productName": "FLASHDROID",
-    "copyright": "Apache-2.0 · CodesbyFebin",
+    "copyright": "Apache-2.0 \u00b7 CodesbyFebin",
     "files": [
       "main.js",
+      "server-control.js",
       "preload.js",
       "package.json"
     ],
@@ -62,7 +71,11 @@
       ],
       "icon": "../icons/icon-512.png",
       "category": "Utility",
-      "synopsis": "Android flashing and repair with a local backend"
+      "synopsis": "Android flashing and repair with a local backend",
+      "maintainer": "CodesbyFebin <CodesbyFebin@users.noreply.github.com>"
+    },
+    "deb": {
+      "maintainer": "CodesbyFebin <CodesbyFebin@users.noreply.github.com>"
     }
   }
 }
