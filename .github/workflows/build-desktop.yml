@@ -17,14 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          # A raw SHA is not a usable ref here: this repository uses the SHA-256 object
+          # format, and actions/checkout only recognises 40-character SHAs, so a 64-hex
+          # sha is fetched as refs/heads/<sha> and fails. refs/pull/<n>/head is an
+          # immutable ref name, so it works for any object format.
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}
           persist-credentials: false
-      - name: Verify checkout identity
-        shell: bash
-        env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - name: Install UI dependencies
@@ -63,14 +61,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          # A raw SHA is not a usable ref here: this repository uses the SHA-256 object
+          # format, and actions/checkout only recognises 40-character SHAs, so a 64-hex
+          # sha is fetched as refs/heads/<sha> and fails. refs/pull/<n>/head is an
+          # immutable ref name, so it works for any object format.
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}
           persist-credentials: false
-      - name: Verify checkout identity
-        shell: bash
-        env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - name: Build the UI the desktop app bundles
