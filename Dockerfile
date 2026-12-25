@@ -16,6 +16,7 @@ RUN cd web-app && npm ci --no-audit --no-fund
 COPY web-app/ web-app/
 COPY web/parts/ web/parts/
 COPY scripts/ scripts/
+COPY server/ server/
 COPY package.json ./
 RUN cd web-app && npm run build && cd .. && node scripts/build-web.mjs
 
