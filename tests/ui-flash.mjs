@@ -10,7 +10,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 9400 + Math.floor(Math.random() * 90);
-const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-flash-'));
+/* Upload fixtures must live under the workspace, not in os.tmpdir(): the Chromium on
+   the CI runner is a snap, and snap confinement cannot read /tmp, so input.uploadFile()
+   silently does nothing there. */
+const FIXTURE_ROOT = path.join(process.cwd(), 'artifacts');
+fs.mkdirSync(FIXTURE_ROOT, { recursive: true });
+const DATA = fs.mkdtempSync(path.join(FIXTURE_ROOT, 'ff-flash-'));
 const OUT = process.argv[2] || path.join(process.cwd(), 'artifacts');
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
