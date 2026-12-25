@@ -124,9 +124,9 @@ Windows: run the backend in WSL2 with `usbipd` USB passthrough, or use the launc
 
 Two independent, read-only views of what is plugged in:
 
-| view | source | sees |
-|---|---|---|
-| **transports** | `adb devices`, `fastboot devices`, `idevice_id` | devices that can actually be operated on |
+| view              | source                                                                      | sees                                                                     |
+| ----------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **transports**    | `adb devices`, `fastboot devices`, `idevice_id`                             | devices that can actually be operated on                                 |
 | **USB inventory** | `system_profiler` (macOS), `lsusb`/sysfs (Linux), `Get-PnpDevice` (Windows) | everything on the bus, including a phone that has **not** authorised ADB |
 
 The watcher polls every 2 s and pushes a `devices` frame over SSE whenever a transport
@@ -143,12 +143,37 @@ fixture with `FLASHDROID_USB_FIXTURE=path/to/system_profiler.json`.
 ## The safety model
 
 1. **Upload first, hash on the server.** The browser's hash is never trusted.
-2. **Plan** — six gates: identity, compatibility, signatures, consent, package integrity,
-   capacity & mode.
+2. **Plan** — seven gates: identity, compatibility, signatures, consent, package
+   integrity, capacity & mode, **firmware trust**.
 3. **Single-use plan token** with a parameter digest and a ten-minute expiry.
 4. **Typed word** — `FLASH`, `UNLOCK`, `ROOT`, `ODIN`, `RESTORE`, `SHSH`.
 5. **Serialised, cancellable job** with streamed output.
-6. **Hash-chained receipt** in `data/receipts.jsonl`; verification recomputes the chain.
+6. **Signed, hash-chained receipt** in `data/receipts.jsonl`. Every record carries an
+   Ed25519 signature; an unsigned record makes the whole ledger invalid and blocks
+   further writes. The key pair is generated in the data directory on first use
+   (`receipts-key.pem`, mode 0600) unless `FLASHDROID_RECEIPT_PRIVATE_KEY_FILE` /
+   `FLASHDROID_RECEIPT_PUBLIC_KEY_FILE` point elsewhere.
+
+### Firmware trust (mandatory)
+
+Every operation that writes firmware — `fastboot.flash`, `fastboot.update`,
+`adb.sideload`, `android.ota-flash`, `android.root-flash`, `android.unroot`,
+`samsung.flash`, `samsung.odin-flash`, `qualcomm.flash`, `ios.restore` — needs a
+vendor-signed manifest that verifies against a public key **pinned on this machine**:
+
+```bash
+export FLASHDROID_FIRMWARE_PUBLIC_KEY_FILE=/path/to/vendor-public.pem   # PEM, Ed25519
+```
+
+The manifest is JSON `{"device":"panther","sha256":"…64 hex…","size":123456}` and the
+signature is base64 over those exact bytes. Paste both into **Settings → Firmware trust
+manifest** (kept in the browser only) or send `manifest` + `manifestSignature` in the
+plan params. The gate compares the manifest against the file the server hashed, so a
+manifest for one image cannot authorise another. No pinned key, no manifest, a bad
+signature or a mismatched image all block the plan — there is no override.
+
+`ios.restore` with `latest: true` is the one exception: there is no local artifact and
+the device only accepts Apple-signed firmware, so the trust anchor is Apple's TSS.
 
 Calls from other origins are refused; mutating calls need `x-flashdroid: 1`, and
 `FLASHDROID_TOKEN` adds a bearer token on top. See [`SECURITY.md`](SECURITY.md).

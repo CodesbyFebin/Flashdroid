@@ -20,12 +20,12 @@ const path = require('node:path');
 const VENDORS = {
   '18d1': 'Google',
   '04e8': 'Samsung',
-  '2717': 'Xiaomi',
+  2717: 'Xiaomi',
   '2a70': 'OnePlus',
   '05c6': 'Qualcomm',
   '22b8': 'Motorola',
   '0fce': 'Sony',
-  '1004': 'LG',
+  1004: 'LG',
   '0bb4': 'HTC',
   '12d1': 'Huawei',
   '22d9': 'OPPO',
@@ -49,7 +49,9 @@ const BOOTLOADER_PIDS = new Set([
 const EDL_PIDS = new Set(['9008', '901d']); // Qualcomm EDL 9008
 
 const hex = (v) => {
-  const match = String(v || '').trim().match(/^(?:0x)?([0-9a-f]{1,4})(?:\s|$)/i);
+  const match = String(v || '')
+    .trim()
+    .match(/^(?:0x)?([0-9a-f]{1,4})(?:\s|$)/i);
   return match ? match[1].toLowerCase().padStart(4, '0') : '0000';
 };
 
@@ -63,7 +65,8 @@ function classify(vendorId, productId, name = '') {
   if (BOOTLOADER_PIDS.has(pid)) return 'android-bootloader';
   if (ADB_PIDS.has(pid)) return 'android';
   if (VENDORS[vid] && !['1d6b', '05ac'].includes(vid)) return 'android';
-  if (/android|pixel|oneplus|xiaomi|redmi|samsung|galaxy|motorola|sony|huawei|oppo|realme/.test(label)) return 'android';
+  if (/android|pixel|oneplus|xiaomi|redmi|samsung|galaxy|motorola|sony|huawei|oppo|realme/.test(label))
+    return 'android';
   return 'other';
 }
 
@@ -175,7 +178,8 @@ async function inventory() {
       const raw = fs.readFileSync(path.resolve(fixture), 'utf8');
       const parsed = JSON.parse(raw);
       if (parsed.SPUSBDataType) return { entries: parseDarwin(parsed), source: 'fixture:system_profiler' };
-      if (Array.isArray(parsed)) return { entries: parsed.map((r) => normalise({ ...r, source: 'fixture' })), source: 'fixture' };
+      if (Array.isArray(parsed))
+        return { entries: parsed.map((r) => normalise({ ...r, source: 'fixture' })), source: 'fixture' };
       return { entries: [], source: 'fixture:empty' };
     } catch (e) {
       return { entries: [], source: 'fixture:error', error: e.message };
@@ -233,7 +237,11 @@ async function inventory() {
   if (process.platform === 'win32') {
     const out = await run(
       'powershell',
-      ['-NoProfile', '-Command', 'Get-PnpDevice -PresentOnly -Class USB | Select-Object FriendlyName,InstanceId,Status | ConvertTo-Json -Compress'],
+      [
+        '-NoProfile',
+        '-Command',
+        'Get-PnpDevice -PresentOnly -Class USB | Select-Object FriendlyName,InstanceId,Status | ConvertTo-Json -Compress',
+      ],
       8000,
     );
     if (!out) return { entries: [], source: 'pnp', error: 'Get-PnpDevice returned nothing' };

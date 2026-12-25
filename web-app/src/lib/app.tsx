@@ -48,6 +48,8 @@ type Ctx = {
   cancelJob: () => Promise<void>;
   runOperation: (kind: string, params: Record<string, unknown>, opts?: RunOpts) => Promise<Job | null>;
   consent: Consent;
+  trust: { manifest: string; manifestSignature: string };
+  setTrust: (patch: Partial<{ manifest: string; manifestSignature: string }>) => void;
   setConsent: (patch: Partial<Consent>) => void;
   receipts: Receipt[];
   chain: { ok: boolean; count?: number; head?: string; reason?: string } | null;
@@ -127,6 +129,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     backup: false,
     wipe: false,
     codenameConfirmed: '',
+  });
+  /* RC2 — firmware writes need a vendor-signed manifest. The operator pastes the
+     manifest and its signature once; they are kept in this browser only. */
+  const [trust, setTrustState] = useState<{ manifest: string; manifestSignature: string }>(() => {
+    try {
+      const raw = localStorage.getItem('flashdroid.trust');
+      if (raw) return JSON.parse(raw) as { manifest: string; manifestSignature: string };
+    } catch {
+      /* ignore corrupt storage */
+    }
+    return { manifest: '', manifestSignature: '' };
   });
 
   const push = useCallback((level: LogLevel, msg: string) => {
@@ -386,9 +399,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
         let plan: Plan;
         try {
+          const paramsWithTrust =
+            trust.manifest && trust.manifestSignature
+              ? { ...params, manifest: trust.manifest, manifestSignature: trust.manifestSignature }
+              : params;
           const r = await api.plan({
             kind,
-            params,
+            params: paramsWithTrust,
             deviceId: device?.id,
             fileId,
             serverFile: opts.serverFile,
@@ -485,6 +502,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const clearQueue = useCallback(() => setQueue([]), []);
   const clearLogs = useCallback(() => setLogs([]), []);
   const setConsent = useCallback((patch: Partial<Consent>) => setConsentState((c) => ({ ...c, ...patch })), []);
+  const setTrust = useCallback((patch: Partial<{ manifest: string; manifestSignature: string }>) => {
+    setTrustState((t) => {
+      const next = { ...t, ...patch };
+      try {
+        localStorage.setItem('flashdroid.trust', JSON.stringify(next));
+      } catch {
+        /* storage full or blocked — the value still applies for this session */
+      }
+      return next;
+    });
+  }, []);
 
   const value = useMemo<Ctx>(
     () => ({
@@ -506,6 +534,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       cancelJob,
       runOperation,
       consent,
+      trust,
+      setTrust,
       setConsent,
       receipts,
       chain,

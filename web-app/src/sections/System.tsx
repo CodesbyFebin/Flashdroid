@@ -647,7 +647,7 @@ export const Drivers: React.FC = () => {
 
 /* ---------------- Settings ---------------- */
 export const Settings: React.FC<{ rain: boolean; setRain: (v: boolean) => void }> = ({ rain, setRain }) => {
-  const { health, online, refresh, push } = useApp();
+  const { health, online, refresh, push, trust, setTrust } = useApp();
   return (
     <div className="grid min-w-0 gap-3 lg:grid-cols-2">
       <Card>
@@ -689,6 +689,39 @@ export const Settings: React.FC<{ rain: boolean; setRain: (v: boolean) => void }
             How to start
           </button>
         </div>
+      </Card>
+      <Card className="lg:col-span-2">
+        <Head
+          icon={<ShieldCheck size={13} />}
+          right={
+            <Pill tone={trust.manifest && trust.manifestSignature ? 'green' : 'amber'}>
+              {trust.manifest && trust.manifestSignature ? 'MANIFEST SET' : 'NOT SET'}
+            </Pill>
+          }
+        >
+          Firmware trust manifest
+        </Head>
+        <p className="mb-2 text-[11px] text-muted">
+          Every operation that writes firmware needs a vendor-signed manifest that verifies against the public key
+          pinned on this machine (<code>FLASHDROID_FIRMWARE_PUBLIC_KEY_FILE</code>). Paste the manifest JSON and its
+          base64 Ed25519 signature here — they are sent with the next flash plan and kept in this browser only.
+        </p>
+        <label className="block text-[10px] uppercase tracking-[0.15em] text-faint">Manifest (JSON)</label>
+        <textarea
+          data-testid="trust-manifest"
+          className="mb-2 h-20 w-full rounded border border-[rgba(45,255,143,.25)] bg-black/50 p-2 font-term text-[10px] text-[#e8fff1]"
+          placeholder='{"device":"panther","sha256":"…","size":1234}'
+          value={trust.manifest}
+          onChange={(e) => setTrust({ manifest: e.target.value })}
+        />
+        <label className="block text-[10px] uppercase tracking-[0.15em] text-faint">Signature (base64)</label>
+        <textarea
+          data-testid="trust-signature"
+          className="h-14 w-full rounded border border-[rgba(45,255,143,.25)] bg-black/50 p-2 font-term text-[10px] text-[#e8fff1]"
+          placeholder="base64 Ed25519 signature over the manifest bytes"
+          value={trust.manifestSignature}
+          onChange={(e) => setTrust({ manifestSignature: e.target.value })}
+        />
       </Card>
       <Card>
         <Head icon={<Zap size={13} />}>Interface</Head>

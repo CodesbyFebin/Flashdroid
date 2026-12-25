@@ -122,6 +122,20 @@ fs.writeFileSync(
   }),
 );
 
+/* RC2 — the extracted boot image is flashed through the UI, so it needs a
+   vendor-signed manifest checked against a key pinned for this run. The extracted
+   bytes are known here: one 0x31 block followed by a ZERO block. */
+const EXTRACTED_BOOT = Buffer.concat([Buffer.alloc(BLK, 0x31), Buffer.alloc(BLK, 0)]);
+const VENDOR = crypto.generateKeyPairSync('ed25519');
+const VENDOR_PUBLIC = path.join(DATA, 'vendor-public.pem');
+fs.writeFileSync(VENDOR_PUBLIC, VENDOR.publicKey.export({ type: 'spki', format: 'pem' }));
+const MANIFEST = JSON.stringify({
+  device: 'panther',
+  sha256: crypto.createHash('sha256').update(EXTRACTED_BOOT).digest('hex'),
+  size: EXTRACTED_BOOT.length,
+});
+const MANIFEST_SIG = crypto.sign(null, Buffer.from(MANIFEST, 'utf8'), VENDOR.privateKey).toString('base64');
+
 const server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
   env: {
     ...process.env,
@@ -129,6 +143,7 @@ const server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], 
     PORT: String(PORT),
     FLASHDROID_DATA: DATA,
     FAKE_STATE_DIR: path.join(DATA, 'fake'),
+    FLASHDROID_FIRMWARE_PUBLIC_KEY_FILE: VENDOR_PUBLIC,
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -161,6 +176,10 @@ const check = (n, c, d = '') => {
 const text = () => page.evaluate(() => document.body.innerText);
 
 try {
+  await page.evaluateOnNewDocument((trust) => localStorage.setItem('flashdroid.trust', JSON.stringify(trust)), {
+    manifest: MANIFEST,
+    manifestSignature: MANIFEST_SIG,
+  });
   await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle2' });
   await sleep(2000);
 
@@ -204,9 +223,17 @@ try {
   check('extracted boot image is offered', /boot\.img/.test(afterExtract));
 
   /* flash an extracted image: without consent the server must refuse */
+  /* RC2: the manifest covers the boot image, so click the boot row's button. */
+  const bootFlashHandle = async () =>
+    page.evaluateHandle(() =>
+      [...document.querySelectorAll('[data-testid="img-flash"]')].find((b) =>
+        /boot\.img/.test((b.parentElement && b.parentElement.textContent) || ''),
+      ),
+    );
   const flashButtons = await page.$$('[data-testid="img-flash"]');
   check('flash buttons rendered for extracted images', flashButtons.length >= 3, String(flashButtons.length));
-  if (flashButtons.length) await flashButtons[0].click();
+  const bootBtn = await bootFlashHandle();
+  if (flashButtons.length && bootBtn.asElement()) await bootBtn.asElement().click();
   await sleep(1500);
   const refusal = await text();
   check('flash refused while the consent gate is unmet', /blocked|Consent/i.test(refusal), refusal.slice(0, 200));
@@ -225,8 +252,8 @@ try {
   await page.click('[data-nav="tools"]');
   await page.waitForSelector('[data-testid="img-flash"]', { timeout: 8000 });
   await sleep(400);
-  const retry = await page.$$('[data-testid="img-flash"]');
-  if (retry.length) await retry[0].click();
+  const retry = await bootFlashHandle();
+  if (retry.asElement()) await retry.asElement().click();
   let asked = false;
   for (let i = 0; i < 40 && !asked; i++) {
     await sleep(200);

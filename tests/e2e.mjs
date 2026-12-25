@@ -40,6 +40,22 @@ async function req(method, p, body, headers = H) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* RC2 — firmware writes need a vendor-signed manifest verified against a key pinned
+   on the machine. The test pins its own throwaway key and signs manifests with it. */
+const nodeCrypto = await import('node:crypto');
+const TRUST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-trust-'));
+const VENDOR_KEYS = nodeCrypto.generateKeyPairSync('ed25519');
+const VENDOR_PUBLIC = path.join(TRUST_DIR, 'vendor-public.pem');
+fs.writeFileSync(VENDOR_PUBLIC, VENDOR_KEYS.publicKey.export({ type: 'spki', format: 'pem' }));
+
+const ODIN_CODENAME = 'download';
+
+function signedManifest(sha256, size, device) {
+  const manifest = JSON.stringify({ device, sha256, size });
+  const signature = nodeCrypto.sign(null, Buffer.from(manifest, 'utf8'), VENDOR_KEYS.privateKey).toString('base64');
+  return { manifest, manifestSignature: signature };
+}
+
 /* minimal ZIP writer for the OTA fixtures */
 function makeZip(entries) {
   const locals = [];
@@ -107,6 +123,7 @@ async function main() {
       PORT: String(PORT),
       FLASHDROID_DATA: DATA,
       FAKE_STATE_DIR: path.join(DATA, 'fake-state'),
+      FLASHDROID_FIRMWARE_PUBLIC_KEY_FILE: VENDOR_PUBLIC,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -218,7 +235,7 @@ async function main() {
       deviceId: fb.id,
       fileId: uploaded.file.id,
       expectedSha256: expectSha,
-      params: { partition: 'boot' },
+      params: { partition: 'boot', ...signedManifest(expectSha, img.length, 'panther') },
       consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' },
     };
     const plan = (await req('POST', '/api/plan', planBody)).data;
@@ -473,7 +490,7 @@ async function main() {
         deviceId: fb.id,
         serverFile: bootOut.path,
         hashAcknowledged: true,
-        params: { partition: 'init_boot' },
+        params: { partition: 'init_boot', ...signedManifest(bootOut.sha256, bootOut.size, 'panther') },
         consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' },
       })
     ).data;
@@ -554,7 +571,7 @@ async function main() {
         deviceId: 'samsung:download',
         fileId: odinFile.id,
         batteryAcknowledged: true,
-        params: {},
+        params: { ...signedManifest(odinFile.sha256, odinFile.size, ODIN_CODENAME) },
         consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'download' },
       })
     ).data;
@@ -605,7 +622,11 @@ async function main() {
       deviceId: fb.id,
       fileId: stockFile.id,
       hashAcknowledged: true,
-      params: { serial: 'FAKEFB456', partition: 'boot' },
+      params: {
+        serial: 'FAKEFB456',
+        partition: 'boot',
+        ...signedManifest(stockFile.sha256, stockFile.size, 'panther'),
+      },
       consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' },
     });
     const sameJob = await req('POST', '/api/jobs', {
@@ -631,7 +652,11 @@ async function main() {
         deviceId: fb.id,
         fileId: patchedFile.id,
         hashAcknowledged: true,
-        params: { serial: 'FAKEFB456', partition: 'boot' },
+        params: {
+          serial: 'FAKEFB456',
+          partition: 'boot',
+          ...signedManifest(patchedFile.sha256, patchedFile.size, 'panther'),
+        },
         consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' },
       })
     ).data;

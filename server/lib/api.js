@@ -305,9 +305,11 @@ function routes(router) {
       const device = deviceId ? await resolveDevice(deviceId) : null;
       let file = body.fileId ? store.fileById(body.fileId) : null;
       if (body.fileId && !file) return fail(res, 404, 'uploaded file not found — re-upload it');
-      /* A partition image already extracted from a payload lives in data/extracted. */
-      if (!file && body.serverFile) {
-        const p = path.resolve(String(body.serverFile));
+      /* A partition image already extracted from a payload lives in data/extracted.
+         The UI sends it inside params, older callers at the top level — accept both,
+         so the trust gate sees the same file the runner will flash. */
+      if (!file && (body.serverFile || params.serverFile)) {
+        const p = path.resolve(String(body.serverFile || params.serverFile));
         if (!p.startsWith(store.DATA + path.sep) || !fs.existsSync(p))
           return fail(res, 400, 'serverFile must point at an image inside the Flashdroid data directory');
         const st = fs.statSync(p);
@@ -546,4 +548,13 @@ function routes(router) {
 module.exports = {
   setWatcher,
   usbInventory,
-  usbDiff: usb.diff, routes, discover, resolveDevice, session, VERSION, BUILD, RUNNERS, providerFor };
+  usbDiff: usb.diff,
+  routes,
+  discover,
+  resolveDevice,
+  session,
+  VERSION,
+  BUILD,
+  RUNNERS,
+  providerFor,
+};

@@ -5,6 +5,7 @@
    disk), so a tampered or scripted client cannot talk its way past a gate.
    A destructive job is only accepted with a live plan token + the typed word. */
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const store = require('./store');
 
 const MIN_BATTERY = 30;
@@ -14,6 +15,21 @@ const MIN_BATTERY = 30;
    word:      the exact string the operator must type
    gates:     which of the four gates are enforced
    destr:     causes data loss / irreversible change (extra consent) */
+/* Operations that write firmware to the device. Every one of them now needs a
+   vendor-signed manifest that verifies against a locally pinned public key. */
+const FIRMWARE_WRITE_OPS = [
+  'fastboot.flash',
+  'fastboot.update',
+  'adb.sideload',
+  'android.ota-flash',
+  'android.root-flash',
+  'android.unroot',
+  'samsung.flash',
+  'samsung.odin-flash',
+  'qualcomm.flash',
+  'ios.restore',
+];
+
 const OPS = {
   'fastboot.flash': {
     label: 'Flash partition image',
@@ -21,7 +37,7 @@ const OPS = {
     transport: 'fastboot',
     word: 'FLASH',
     destr: true,
-    gates: ['identity', 'compatibility', 'signatures', 'consent', 'capacity'],
+    gates: ['identity', 'compatibility', 'signatures', 'consent', 'capacity', 'trust'],
   },
   'fastboot.update': {
     label: 'Flash full fastboot package (update.zip)',
@@ -29,7 +45,7 @@ const OPS = {
     transport: 'fastboot',
     word: 'FLASH',
     destr: true,
-    gates: ['identity', 'compatibility', 'signatures', 'consent', 'package', 'capacity'],
+    gates: ['identity', 'compatibility', 'signatures', 'consent', 'package', 'capacity', 'trust'],
   },
   'fastboot.boot': {
     label: 'Boot image once (not flashed)',
@@ -93,7 +109,7 @@ const OPS = {
     transport: 'recovery',
     word: 'SIDELOAD',
     destr: true,
-    gates: ['identity', 'compatibility', 'signatures', 'consent'],
+    gates: ['identity', 'compatibility', 'signatures', 'consent', 'trust'],
   },
   'adb.debloat': {
     label: 'Debloat (pm uninstall --user 0)',
@@ -149,7 +165,7 @@ const OPS = {
     transport: 'ios',
     word: 'RESTORE',
     destr: true,
-    gates: ['identity', 'compatibility', 'signatures', 'consent'],
+    gates: ['identity', 'compatibility', 'signatures', 'consent', 'trust'],
   },
   'ios.enter-recovery': {
     label: 'Reboot iOS device into recovery mode',
@@ -197,7 +213,7 @@ const OPS = {
     transport: 'download',
     word: 'ODIN',
     destr: true,
-    gates: ['identity', 'compatibility', 'consent'],
+    gates: ['identity', 'compatibility', 'consent', 'trust'],
   },
   'samsung.print-pit': {
     label: 'Read Samsung PIT (partition table)',
@@ -213,7 +229,7 @@ const OPS = {
     transport: 'edl',
     word: 'EDL',
     destr: true,
-    gates: ['identity', 'compatibility', 'consent'],
+    gates: ['identity', 'compatibility', 'consent', 'trust'],
   },
   'qualcomm.reset': {
     label: 'Qualcomm EDL reset to normal boot',
@@ -247,7 +263,7 @@ const OPS = {
     transport: 'fastboot',
     word: 'FLASH',
     destr: true,
-    gates: ['identity', 'compatibility', 'signatures', 'consent', 'package', 'capacity'],
+    gates: ['identity', 'compatibility', 'signatures', 'consent', 'package', 'capacity', 'trust'],
   },
   'android.root-prepare': {
     label: 'Pull the stock boot image for patching',
@@ -263,7 +279,7 @@ const OPS = {
     transport: 'fastboot',
     word: 'ROOT',
     destr: true,
-    gates: ['identity', 'compatibility', 'signatures', 'consent', 'capacity'],
+    gates: ['identity', 'compatibility', 'signatures', 'consent', 'capacity', 'trust'],
   },
   'android.unroot': {
     label: 'Restore the stock boot image (unroot)',
@@ -271,7 +287,7 @@ const OPS = {
     transport: 'fastboot',
     word: 'UNROOT',
     destr: true,
-    gates: ['identity', 'compatibility', 'consent'],
+    gates: ['identity', 'compatibility', 'consent', 'trust'],
   },
   'samsung.odin-flash': {
     label: 'Flash an Odin tar.md5 package (heimdall)',
@@ -279,7 +295,7 @@ const OPS = {
     transport: 'download',
     word: 'ODIN',
     destr: true,
-    gates: ['identity', 'compatibility', 'package', 'consent'],
+    gates: ['identity', 'compatibility', 'package', 'consent', 'trust'],
   },
   'ios.shsh-save': {
     label: 'Save SHSH2 blobs (bootrom-exploit devices only)',
@@ -461,6 +477,99 @@ function gateSignatures(op, file, params) {
     pass: false,
     detail: `Server computed SHA-256 ${actual}. Paste the expected hash from the official source, or acknowledge you checked it yourself.`,
     fix: 'Supply expectedSha256 (preferred) or set hashAcknowledged once you have compared it.',
+  };
+}
+
+/* 7 · Firmware trust — mandatory for every operation that writes firmware.
+   The manifest is vendor-signed JSON {device, sha256, size}; the signature is
+   verified against a public key the operator pinned on this machine, never one
+   that arrived with the bundle. A missing key or a missing signature is a refusal,
+   not a warning. */
+function deviceIdentity(device) {
+  if (!device) return '';
+  return device.codename || device.productType || device.model || device.serial || '';
+}
+
+function gateTrust(op, file, params, device) {
+  const label = '7 · Firmware trust';
+  if (!FIRMWARE_WRITE_OPS.includes(op.key)) {
+    return {
+      id: 'trust',
+      label,
+      pass: true,
+      detail: 'This operation does not write firmware — not applicable.',
+      fix: '',
+    };
+  }
+  /* iOS restore with no local IPSW: the firmware comes from Apple and the device
+     only accepts Apple-signed images, so the trust anchor is TSS, not a manifest. */
+  if (op.key === 'ios.restore' && params.latest === true) {
+    return {
+      id: 'trust',
+      label,
+      pass: true,
+      detail:
+        'Apple-signed firmware: the device accepts only images signed by Apple (TSS). No local artifact, so no manifest is required.',
+      fix: '',
+    };
+  }
+  const keyPath = process.env.FLASHDROID_FIRMWARE_PUBLIC_KEY_FILE;
+  if (!keyPath || !fs.existsSync(keyPath)) {
+    return {
+      id: 'trust',
+      label,
+      pass: false,
+      detail:
+        'No trusted firmware key is pinned on this machine. Set FLASHDROID_FIRMWARE_PUBLIC_KEY_FILE to the vendor public key (PEM) before flashing firmware.',
+      fix: 'Pin the vendor public key: export FLASHDROID_FIRMWARE_PUBLIC_KEY_FILE=/path/to/vendor-public.pem',
+    };
+  }
+  const manifestText =
+    typeof params.manifest === 'string' ? params.manifest : params.manifest ? JSON.stringify(params.manifest) : '';
+  const signature = params.manifestSignature;
+  if (!manifestText || !signature) {
+    return {
+      id: 'trust',
+      label,
+      pass: false,
+      detail: 'Firmware writes require a vendor-signed manifest (manifest + manifestSignature). Nothing was flashed.',
+      fix: 'Supply the manifest JSON and its base64 Ed25519 signature from the firmware release.',
+    };
+  }
+  let manifest;
+  try {
+    manifest = require('./trust').verifyManifest(
+      manifestText,
+      signature,
+      fs.readFileSync(keyPath),
+      deviceIdentity(device),
+    );
+  } catch (e) {
+    return {
+      id: 'trust',
+      label,
+      pass: false,
+      detail: `Manifest rejected: ${e.message}. This gate cannot be overridden.`,
+      fix: 'Use the manifest and signature published with the firmware for this exact device.',
+    };
+  }
+  if (!file || file.sha256 !== manifest.sha256 || file.size !== manifest.size) {
+    return {
+      id: 'trust',
+      label,
+      pass: false,
+      detail: `The uploaded image does not match the signed manifest (manifest ${manifest.sha256.slice(0, 16)}… ${manifest.size} bytes${
+        file ? `, file ${String(file.sha256).slice(0, 16)}… ${file.size} bytes` : ', no file'
+      }).`,
+      fix: 'Upload the exact image the manifest was issued for.',
+    };
+  }
+  return {
+    id: 'trust',
+    label,
+    pass: true,
+    detail: `Vendor manifest verified against the pinned key · ${manifest.device} · sha256 ${manifest.sha256.slice(0, 24)}… · ${manifest.size} bytes`,
+    fix: '',
   };
 }
 
@@ -860,6 +969,7 @@ function createPlan({ kind, params = {}, device, file, consent = {}, operator = 
       }),
     );
   if (op.gates.includes('capacity')) gates.push(gateCapacity(opFull, device, params, file, pkg));
+  if (op.gates.includes('trust')) gates.push(gateTrust(opFull, file, params, device));
 
   const blocked = gates.filter((g) => !g.pass);
   const base = {
@@ -962,6 +1072,8 @@ module.exports = {
   gateConsent,
   gatePackage,
   gateCapacity,
+  gateTrust,
+  FIRMWARE_WRITE_OPS,
   digest,
   prunePlans,
   plans,

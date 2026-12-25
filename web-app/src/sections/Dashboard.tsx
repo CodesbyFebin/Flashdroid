@@ -180,7 +180,6 @@ export const Dashboard: React.FC<{ go: (s: string) => void }> = ({ go }) => {
           </div>
         </Card>
 
-
         <Card>
           <Head
             icon={<Usb size={13} />}

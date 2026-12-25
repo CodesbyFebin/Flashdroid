@@ -21,7 +21,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* a small but real image to flash */
 const IMG = path.join(DATA, 'boot.img');
-fs.writeFileSync(IMG, Buffer.alloc(8192, 0x41));
+const IMG_BYTES = Buffer.alloc(8192, 0x41);
+fs.writeFileSync(IMG, IMG_BYTES);
+
+/* RC2 — firmware writes need a vendor-signed manifest checked against a pinned key.
+   The test pins its own throwaway key and hands the UI a manifest for this image. */
+const nodeCrypto = await import('node:crypto');
+const VENDOR = nodeCrypto.generateKeyPairSync('ed25519');
+const VENDOR_PUBLIC = path.join(DATA, 'vendor-public.pem');
+fs.writeFileSync(VENDOR_PUBLIC, VENDOR.publicKey.export({ type: 'spki', format: 'pem' }));
+const MANIFEST = JSON.stringify({
+  device: 'panther',
+  sha256: nodeCrypto.createHash('sha256').update(IMG_BYTES).digest('hex'),
+  size: IMG_BYTES.length,
+});
+const MANIFEST_SIG = nodeCrypto.sign(null, Buffer.from(MANIFEST, 'utf8'), VENDOR.privateKey).toString('base64');
 
 const server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], {
   env: {
@@ -30,6 +44,7 @@ const server = spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], 
     PORT: String(PORT),
     FLASHDROID_DATA: DATA,
     FAKE_STATE_DIR: path.join(DATA, 'fake'),
+    FLASHDROID_FIRMWARE_PUBLIC_KEY_FILE: VENDOR_PUBLIC,
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -62,6 +77,10 @@ const check = (n, c, d = '') => {
 const text = () => page.evaluate(() => document.body.innerText);
 
 try {
+  await page.evaluateOnNewDocument((trust) => localStorage.setItem('flashdroid.trust', JSON.stringify(trust)), {
+    manifest: MANIFEST,
+    manifestSignature: MANIFEST_SIG,
+  });
   await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'networkidle2' });
   await sleep(2000);
 
