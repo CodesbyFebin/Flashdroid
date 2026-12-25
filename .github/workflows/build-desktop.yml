@@ -14,7 +14,27 @@ jobs:
   bundles:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses the SHA-256 object format. actions/checkout runs a plain
+      # `git init` (SHA-1), then fetches from a SHA-256 remote, and git aborts with
+      # "mismatched algorithms: client sha1; server sha256". Initialising the local
+      # repository with the same format fixes it; refs/pull/<n>/head is an immutable
+      # ref name, so no 64-character SHA is ever passed where a ref is expected.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          set -euo pipefail
+          REF='${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}'
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git -c protocol.version=2 fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='checked out %H %s'
+
+      - name: Verify checkout identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA" && echo "HEAD matches the event commit"
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - name: Install UI dependencies
@@ -51,7 +71,27 @@ jobs:
             artifact: flashdroid-linux
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses the SHA-256 object format. actions/checkout runs a plain
+      # `git init` (SHA-1), then fetches from a SHA-256 remote, and git aborts with
+      # "mismatched algorithms: client sha1; server sha256". Initialising the local
+      # repository with the same format fixes it; refs/pull/<n>/head is an immutable
+      # ref name, so no 64-character SHA is ever passed where a ref is expected.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          set -euo pipefail
+          REF='${{ github.event_name == 'pull_request' && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}'
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git -c protocol.version=2 fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='checked out %H %s'
+
+      - name: Verify checkout identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA" && echo "HEAD matches the event commit"
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - name: Build the UI the desktop app bundles
