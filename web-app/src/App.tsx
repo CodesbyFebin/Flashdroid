@@ -16,6 +16,8 @@ import {
   ScrollText,
   Search,
   Settings as Cog,
+  Package,
+  FolderOpen,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -35,6 +37,8 @@ import { JailbreakSection } from './sections/Jailbreak';
 import { PrivacySection } from './sections/Privacy';
 import { DiagnosticsSection } from './sections/Diagnostics';
 import { ToolboxSection } from './sections/Toolbox';
+import { AppManager } from './sections/AppManager';
+import { FileManager } from './sections/FileManager';
 import { Roms, Tools, Safety, Receipts, DevicesDb, Drivers, Settings, Logs } from './sections/System';
 
 const NAV = [
@@ -42,6 +46,8 @@ const NAV = [
   { id: 'roms', label: 'ROM Library', icon: Library },
   { id: 'fastboot', label: 'Fastboot', icon: Zap },
   { id: 'adb', label: 'ADB', icon: Terminal },
+  { id: 'apps', label: 'App Manager', icon: Package },
+  { id: 'files', label: 'File Manager', icon: FolderOpen },
   { id: 'tools', label: 'Tools', icon: Wrench },
   { id: 'toolbox', label: 'Toolbox', icon: Calculator },
   { id: 'safety', label: 'Safety', icon: ShieldCheck },
@@ -110,6 +116,10 @@ const Shell: React.FC = () => {
         return <Fastboot />;
       case 'adb':
         return <Adb />;
+      case 'apps':
+        return <AppManager />;
+      case 'files':
+        return <FileManager />;
       case 'tools':
         return <Tools />;
       case 'toolbox':

@@ -40,6 +40,22 @@ async function req(method, p, body, headers = H) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* RC2 — firmware writes need a vendor-signed manifest verified against a key pinned
+   on the machine. The test pins its own throwaway key and signs manifests with it. */
+const nodeCrypto = await import('node:crypto');
+const TRUST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-trust-'));
+const VENDOR_KEYS = nodeCrypto.generateKeyPairSync('ed25519');
+const VENDOR_PUBLIC = path.join(TRUST_DIR, 'vendor-public.pem');
+fs.writeFileSync(VENDOR_PUBLIC, VENDOR_KEYS.publicKey.export({ type: 'spki', format: 'pem' }));
+
+const ODIN_CODENAME = 'download';
+
+function signedManifest(sha256, size, device) {
+  const manifest = JSON.stringify({ device, sha256, size });
+  const signature = nodeCrypto.sign(null, Buffer.from(manifest, 'utf8'), VENDOR_KEYS.privateKey).toString('base64');
+  return { manifest, manifestSignature: signature };
+}
+
 /* minimal ZIP writer for the OTA fixtures */
 function makeZip(entries) {
   const locals = [];
@@ -107,6 +123,7 @@ async function main() {
       PORT: String(PORT),
       FLASHDROID_DATA: DATA,
       FAKE_STATE_DIR: path.join(DATA, 'fake-state'),
+      FLASHDROID_FIRMWARE_PUBLIC_KEY_FILE: VENDOR_PUBLIC,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -218,7 +235,7 @@ async function main() {
       deviceId: fb.id,
       fileId: uploaded.file.id,
       expectedSha256: expectSha,
-      params: { partition: 'boot' },
+      params: { partition: 'boot', ...signedManifest(expectSha, img.length, 'panther') },
       consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' },
     };
     const plan = (await req('POST', '/api/plan', planBody)).data;
@@ -473,7 +490,7 @@ async function main() {
         deviceId: fb.id,
         serverFile: bootOut.path,
         hashAcknowledged: true,
-        params: { partition: 'init_boot' },
+        params: { partition: 'init_boot', ...signedManifest(bootOut.sha256, bootOut.size, 'panther') },
         consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' },
       })
     ).data;
@@ -554,7 +571,7 @@ async function main() {
         deviceId: 'samsung:download',
         fileId: odinFile.id,
         batteryAcknowledged: true,
-        params: {},
+        params: { ...signedManifest(odinFile.sha256, odinFile.size, ODIN_CODENAME) },
         consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'download' },
       })
     ).data;
@@ -605,7 +622,11 @@ async function main() {
       deviceId: fb.id,
       fileId: stockFile.id,
       hashAcknowledged: true,
-      params: { serial: 'FAKEFB456', partition: 'boot' },
+      params: {
+        serial: 'FAKEFB456',
+        partition: 'boot',
+        ...signedManifest(stockFile.sha256, stockFile.size, 'panther'),
+      },
       consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' },
     });
     const sameJob = await req('POST', '/api/jobs', {
@@ -631,7 +652,11 @@ async function main() {
         deviceId: fb.id,
         fileId: patchedFile.id,
         hashAcknowledged: true,
-        params: { serial: 'FAKEFB456', partition: 'boot' },
+        params: {
+          serial: 'FAKEFB456',
+          partition: 'boot',
+          ...signedManifest(patchedFile.sha256, patchedFile.size, 'panther'),
+        },
         consent: { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' },
       })
     ).data;
@@ -660,6 +685,72 @@ async function main() {
     });
     const shshRes = await waitJob(shshJob.data.job.id);
     check('SHSH blobs saved', shshRes.status === 'done' && shshRes.result.files.length >= 1, shshRes.error || '');
+
+    console.log('\n[24] app manager and file manager (RC4)');
+    const adbDev = (await req('GET', '/api/devices?detail=1')).data.devices.android.find((d) => d.transport === 'adb');
+    const adbConsent = { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' };
+    async function adbJob(kind, params, extra = {}) {
+      const p = await req('POST', '/api/plan', { kind, deviceId: adbDev.id, params, consent: adbConsent, ...extra });
+      if (!p.data.ok) return { planRefused: p.data.error };
+      const j = await req('POST', '/api/jobs', {
+        planId: p.data.plan.id,
+        word: p.data.plan.word,
+        params: p.data.plan.params,
+      });
+      if (!j.data.ok) return { jobRefused: j.data.error };
+      return waitJob(j.data.job.id);
+    }
+    const appsJob = await adbJob('adb.apps', { serial: adbDev.serial, filter: 'all' });
+    check('adb.apps lists the packages', appsJob.status === 'done' && appsJob.result.count === 3, appsJob.error || '');
+    check(
+      'package list carries apk paths',
+      appsJob.result.packages.every((p) => p.package && p.apk && p.apk.startsWith('/')),
+      JSON.stringify(appsJob.result.packages),
+    );
+    const disJob = await adbJob('adb.app-control', {
+      serial: adbDev.serial,
+      package: 'com.example.notes',
+      action: 'disable',
+    });
+    check('app disable succeeds', disJob.status === 'done' && disJob.result.ok === true, disJob.error || '');
+    const inject = await adbJob('adb.app-control', {
+      serial: adbDev.serial,
+      package: 'com.x; rm -rf /',
+      action: 'disable',
+    });
+    check(
+      'a shell-injection package name is refused',
+      inject.status === 'failed' && /not a package name/.test(inject.error || ''),
+      inject.error || '',
+    );
+    const lsJob = await adbJob('adb.ls', { serial: adbDev.serial, path: '/sdcard' });
+    check('adb.ls parses entries', lsJob.status === 'done' && lsJob.result.entries.length === 3, lsJob.error || '');
+    check(
+      'directories and files are distinguished',
+      lsJob.result.entries.some((e) => e.type === 'dir' && e.name === 'Pictures') &&
+        lsJob.result.entries.some((e) => e.type === 'file' && e.size === 2048),
+      JSON.stringify(lsJob.result.entries),
+    );
+    const rmJob = await adbJob('adb.rm', { serial: adbDev.serial, path: '/sdcard/notes.txt' });
+    check('adb.rm deletes a file', rmJob.status === 'done' && rmJob.result.deleted === true, rmJob.error || '');
+    const traversal = await adbJob('adb.rm', { serial: adbDev.serial, path: '/sdcard/../etc/passwd' });
+    check(
+      'path traversal is refused before it reaches the device',
+      traversal.status === 'failed' && /unsafe device path/.test(traversal.error || ''),
+      traversal.error || '',
+    );
+    const apkUp = await fetch(BASE + '/api/files/demo.apk', {
+      method: 'PUT',
+      headers: { 'x-flashdroid': '1' },
+      body: Buffer.alloc(4096, 0x50),
+    });
+    const apkFile = (await apkUp.json()).file;
+    const instJob = await adbJob('adb.install', { serial: adbDev.serial, reinstall: true }, { fileId: apkFile.id });
+    check(
+      'adb.install installs an uploaded apk',
+      instJob.status === 'done' && instJob.result.installed === true,
+      instJob.error || '',
+    );
 
     console.log('\n[13] UI bundle');
     const page = await fetch(BASE + '/');

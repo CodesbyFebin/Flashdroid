@@ -131,12 +131,52 @@ jobs:
             desktop/dist-native/*.deb
           if-no-files-found: error
 
+  # RC5 — verify the installer set before anything is published: every expected
+  # artifact exists, is a plausible size, and its SHA-256 is recorded.
+  verify:
+    needs: [bundles, native]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts }
+      - name: Verify the installer set
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd artifacts
+          find . -type f -printf '%12s  %p\n' | sort -k2
+          check() {
+            local f size
+            f=$(find . -type f -name "$1" | head -1)
+            [ -n "$f" ] || { echo "::error::missing artifact: $3 ($1)"; exit 1; }
+            size=$(stat -c %s "$f")
+            [ "$size" -ge "$2" ] || { echo "::error::$3 is only $size bytes ($f)"; exit 1; }
+            echo "ok  $3 — $f ($size bytes)"
+          }
+          check '*.exe' 20000000 'Windows installer'
+          check '*.dmg' 20000000 'macOS disk image'
+          check '*.AppImage' 20000000 'Linux AppImage'
+          check '*.deb' 10000000 'Linux .deb'
+          check '*.zip' 100000 'launcher bundle'
+      - name: Record SHA-256 for every artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd artifacts
+          find . -type f \( -name '*.zip' -o -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \) \
+            -exec sha256sum {} + | sed 's|  \./|  |' | sort -k2 | tee SHA256SUMS.txt
+          test "$(wc -l < SHA256SUMS.txt)" -ge 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flashdroid-verified-checksums
+          path: artifacts/SHA256SUMS.txt
+
   # Attach everything to the GitHub release for the pushed tag.
   release:
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: write
-    needs: [bundles, native]
+    needs: [bundles, native, verify]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

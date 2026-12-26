@@ -13,6 +13,7 @@ if [ "${args[0]}" = "-s" ]; then args=("${args[@]:2}"); fi
 cmd="${args[*]}"
 case "$cmd" in
   "sideload "*) echo "serving: '${args[1]}'"; echo "Total xfer: 1.00x"; exit 0;;
+  "install "*) echo "Performing Streamed Install"; echo "Success"; exit 0;;
   "push "*) echo "1 file pushed"; exit 0;;
   "pull "*) echo "1 file pulled"; exit 0;;
   "reboot"*) echo "rebooting"; exit 0;;
@@ -26,6 +27,17 @@ if [ "${args[0]}" = "shell" ]; then
     "id") echo "uid=2000(shell) gid=2000(shell) groups=2000(shell)"; exit 0;;
     "getprop ro.product.device") echo "panther"; exit 0;;
     "pm uninstall"*) echo "Success"; exit 0;;
+    "pm list packages"*)
+      echo "package:/data/app/~~abc==/com.example.notes-xyz==/base.apk=com.example.notes"
+      echo "package:/system/app/Camera2/Camera2.apk=com.android.camera2"
+      echo "package:/data/app/~~def==/com.example.game-uvw==/base.apk=com.example.game"
+      exit 0;;
+    "pm disable-user"*) echo "Package ${args[-1]} new state: disabled-user"; exit 0;;
+    "pm enable"*) echo "Package ${args[-1]} new state: enabled"; exit 0;;
+    "pm clear"*) echo "Success"; exit 0;;
+    "am force-stop"*) echo ""; exit 0;;
+    "ls -la "*) printf 'total 12\ndrwxrwx--x 2 root sdcard_rw 4096 2025-11-05 10:00 Pictures\n-rw-rw---- 1 root sdcard_rw 2048 2025-11-05 10:01 notes.txt\n-rw-rw---- 1 root sdcard_rw 999 2025-11-05 10:02 backup.tar\n'; exit 0;;
+    "rm -rf "*) exit 0;;
     "pm install-existing"*) echo "Package ${args[-1]} installed for user: 0"; exit 0;;
     *"getprop"*) echo ""; exit 0;;
     *) echo "(fake adb shell) $sh_cmd"; exit 0;;
