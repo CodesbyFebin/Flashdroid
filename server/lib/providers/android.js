@@ -166,6 +166,129 @@ async function fastbootRaw(serial, args, signal) {
   return { code: r.code, out: (r.stdout + '\n' + r.stderr).trim() };
 }
 
+/* ---------------- app manager / file manager (RC4) ----------------
+ * Everything here runs through adb shell, which concatenates its arguments into a
+ * single shell string — so every value that reaches the device is validated against
+ * a strict allowlist first. No quoting games, no user-supplied shell syntax. */
+const PKG_RE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_][A-Za-z0-9_-]*)+$/;
+const DEVICE_PATH_RE = /^\/[A-Za-z0-9._/-]*$/;
+const APP_ACTIONS = {
+  disable: (pkg) => ['shell', 'pm', 'disable-user', '--user', '0', pkg],
+  enable: (pkg) => ['shell', 'pm', 'enable', pkg],
+  'force-stop': (pkg) => ['shell', 'am', 'force-stop', pkg],
+  clear: (pkg) => ['shell', 'pm', 'clear', pkg],
+  uninstall: (pkg) => ['shell', 'pm', 'uninstall', '--user', '0', pkg],
+};
+
+function assertPackage(pkg) {
+  if (!PKG_RE.test(String(pkg || ''))) throw new Error(`not a package name: ${JSON.stringify(String(pkg || ''))}`);
+  return pkg;
+}
+function assertDevicePath(p) {
+  if (!DEVICE_PATH_RE.test(String(p || '')) || String(p).includes('..'))
+    throw new Error(`unsafe device path: ${JSON.stringify(String(p || ''))}`);
+  return String(p);
+}
+
+async function runAdbApps(job, ctx) {
+  const { serial, filter = 'all' } = job.params;
+  const args = ['-s', serial, 'shell', 'pm', 'list', 'packages', '-f'];
+  if (filter === 'third-party') args.push('-3');
+  else if (filter === 'system') args.push('-s');
+  const r = await tools.run(tools.require('adb'), args, {
+    timeoutMs: 60000,
+    signal: ctx.signal,
+    onSpawn: (c) => ctx.register(c),
+  });
+  const packages = [];
+  for (const line of String(r.stdout || '').split(/\r?\n/)) {
+    const m = line.match(/^package:(.+)=([A-Za-z0-9_.]+)\s*$/);
+    if (m) packages.push({ package: m[2], apk: m[1] });
+  }
+  packages.sort((a, b) => a.package.localeCompare(b.package));
+  ctx.log('OKAY', `${packages.length} package(s) listed (${filter})`);
+  ctx.progress(100, 'listed');
+  return { filter, count: packages.length, packages };
+}
+
+async function runAdbAppControl(job, ctx) {
+  const { serial, package: pkg, action } = job.params;
+  assertPackage(pkg);
+  const build = APP_ACTIONS[action];
+  if (!build) throw new Error(`unknown app action: ${JSON.stringify(String(action || ''))}`);
+  const r = await tools.run(tools.require('adb'), ['-s', serial, ...build(pkg)], {
+    timeoutMs: 30000,
+    signal: ctx.signal,
+    onSpawn: (c) => ctx.register(c),
+  });
+  const out = (r.stdout + r.stderr).trim();
+  const ok = /Success|Package .* (disabled|enabled|cleared|installed)|stopped/i.test(out) && r.code === 0;
+  ctx.log(ok ? 'OKAY' : 'WARN', `${action} ${pkg}: ${out || 'no output'}`);
+  ctx.progress(100, action);
+  return { package: pkg, action, ok, out };
+}
+
+async function runAdbInstall(job, ctx, file) {
+  const { serial, reinstall = true } = job.params;
+  if (!file || !file.path) throw new Error('APK missing on the server — upload it first');
+  const args = ['-s', serial, 'install'];
+  if (reinstall) args.push('-r');
+  args.push(file.path);
+  const r = await tools.run(tools.require('adb'), args, {
+    timeoutMs: 10 * 60 * 1000,
+    signal: ctx.signal,
+    onSpawn: (c) => ctx.register(c),
+    onLine: (lvl, line) => {
+      ctx.log(lvl === 'err' ? 'ERR' : 'OUT', line);
+      const m = line.match(/(\d{1,3})%/);
+      if (m) ctx.progress(Number(m[1]), 'installing');
+    },
+  });
+  const out = (r.stdout + r.stderr).trim();
+  if (r.code !== 0 || !/Success/i.test(out)) throw new Error(`adb install failed: ${out.slice(0, 200)}`);
+  ctx.progress(100, 'installed');
+  return { file: file.name, installed: true, out };
+}
+
+async function runAdbLs(job, ctx) {
+  const { serial, path: dir = '/sdcard' } = job.params;
+  assertDevicePath(dir);
+  const r = await tools.run(tools.require('adb'), ['-s', serial, 'shell', 'ls', '-la', dir], {
+    timeoutMs: 30000,
+    signal: ctx.signal,
+    onSpawn: (c) => ctx.register(c),
+  });
+  if (r.code !== 0) throw new Error(`ls failed: ${(r.stderr || r.stdout || '').trim().slice(0, 200)}`);
+  const entries = [];
+  for (const line of String(r.stdout || '').split(/\r?\n/)) {
+    /* drwxrwx--x 2 root sdcard_rw 4096 2025-11-05 10:00 Pictures */
+    const m = line.match(/^([dl-])\S{9}\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\S+\s+(.+)$/);
+    if (!m) continue;
+    const name = m[3].trim();
+    if (!name || name === '.' || name === '..') continue;
+    entries.push({ name, type: m[1] === 'd' ? 'dir' : 'file', size: Number(m[2]) });
+  }
+  ctx.log('OKAY', `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} in ${dir}`);
+  ctx.progress(100, 'listed');
+  return { path: dir, entries };
+}
+
+async function runAdbRm(job, ctx) {
+  const { serial, path: target } = job.params;
+  assertDevicePath(target);
+  if (target === '/' || target.split('/').filter(Boolean).length < 2)
+    throw new Error('refusing to delete a top-level path');
+  const r = await tools.run(tools.require('adb'), ['-s', serial, 'shell', 'rm', '-rf', target], {
+    timeoutMs: 60000,
+    signal: ctx.signal,
+    onSpawn: (c) => ctx.register(c),
+  });
+  if (r.code !== 0) throw new Error(`rm failed: ${(r.stderr || r.stdout || '').trim().slice(0, 200)}`);
+  ctx.log('OKAY', `deleted ${target}`);
+  ctx.progress(100, 'deleted');
+  return { path: target, deleted: true };
+}
+
 /* ---------------- runners ---------------- */
 function progressFromFastboot(ctx) {
   return (level, line) => {
@@ -688,6 +811,11 @@ module.exports = {
     'fastboot.set-active': runFastbootSimple,
     'fastboot.reboot': runFastbootSimple,
     'adb.sideload': runAdbSideload,
+    'adb.apps': runAdbApps,
+    'adb.app-control': runAdbAppControl,
+    'adb.install': runAdbInstall,
+    'adb.ls': runAdbLs,
+    'adb.rm': runAdbRm,
     'adb.debloat': runAdbDebloat,
     'adb.restore-package': runAdbRestorePackages,
     'adb.backup': runAdbBackup,

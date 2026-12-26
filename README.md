@@ -129,6 +129,11 @@ Two independent, read-only views of what is plugged in:
 | **transports**    | `adb devices`, `fastboot devices`, `idevice_id`                             | devices that can actually be operated on                                 |
 | **USB inventory** | `system_profiler` (macOS), `lsusb`/sysfs (Linux), `Get-PnpDevice` (Windows) | everything on the bus, including a phone that has **not** authorised ADB |
 
+Where the OS offers native hotplug it is used to rescan immediately: `udevadm monitor` on
+Linux, a WMI device-change subscription on Windows. macOS has no CLI event source (IOKit
+needs a native module), so the 2 s poll is the mechanism there. `GET /api/health` reports
+which one is active under `watcher.hotplug`.
+
 The watcher polls every 2 s and pushes a `devices` frame over SSE whenever a transport
 appears or disappears, or the OS reports a USB connect/disconnect. The UI updates live
 and logs `USB connected: Pixel 7 (18d1:4ee7)`; a phone on the bus with no transport
@@ -180,31 +185,33 @@ Calls from other origins are refused; mutating calls need `x-flashdroid: 1`, and
 
 ## What is in it
 
-| section     | what it does                                                                                          | state         |
-| ----------- | ----------------------------------------------------------------------------------------------------- | ------------- |
-| Dashboard   | device card, safety checks, ROM library, partitions, controls, live progress, terminal                | LIVE          |
-| ROM Library | 12-entry catalogue, opens the official project site — no invented builds or hashes                    | REFERENCE     |
-| Fastboot    | read-only console + flash/erase/format/unlock/lock/set-active as gated jobs                           | LIVE          |
-| ADB         | read-only shell, debloat, restore, push, sideload                                                     | LIVE          |
-| Tools       | package lab: OTA/payload/Odin inspection, payload extraction, package flash                           | LIVE          |
-| Toolbox     | SHA-256 hasher, IMEI Luhn, hex viewer, scrcpy builder, scorecard                                      | LIVE          |
-| Safety      | six-gate verdict, pre-flight checklist, consent, plan self-test                                       | LIVE          |
-| Flash Queue | drag-and-drop images, browser hash + server re-hash, typed confirmation                               | LIVE          |
-| Partitions  | real `partition-size:*` from the device, per-partition flash, protected list                          | LIVE          |
-| Root Lab    | stock image stored, patched image flashed, root verified, unroot                                      | LIVE          |
-| Recovery    | sideload + reboot targets                                                                             | LIVE          |
-| Recovery+   | recovery catalogue, boot-vs-flash, format data, vbmeta, DSU commands, DFU timer, iTunes error decoder | LIVE / GUIDED |
-| Jailbreak   | chip + iOS verdict from public tool ranges — no automation, honest no-match path                      | VERDICT       |
-| Privacy     | score ring, Private DNS, AppOps generator, telemetry killer, ROM comparison, log scrubber             | LOCAL         |
-| Diagnostics | 11 tests: real browser tests + real `dumpsys battery`, report with SHA-256                            | LIVE          |
-| Odin        | `tar.md5` verify → unpack → map → PIT check → one heimdall session                                    | LIVE          |
-| Rescue      | unbrick playbooks                                                                                     | REFERENCE     |
-| Backup      | pull persist/modem/boot/storage, manifest                                                             | LIVE          |
-| Receipts    | append-only hash chain, verify, export                                                                | LIVE          |
-| Devices     | 17-device unlock/root/relock/ARB intelligence                                                         | REFERENCE     |
-| Drivers     | udev rules, WinUSB, macOS, iOS notes                                                                  | REFERENCE     |
-| iOS         | identity, pair, recovery/DFU, restore (signed IPSW), SHSH                                             | LIVE          |
-| Logs        | full transcript                                                                                       | LIVE          |
+| section      | what it does                                                                                          | state         |
+| ------------ | ----------------------------------------------------------------------------------------------------- | ------------- |
+| Dashboard    | device card, safety checks, ROM library, partitions, controls, live progress, terminal                | LIVE          |
+| ROM Library  | 12-entry catalogue, opens the official project site — no invented builds or hashes                    | REFERENCE     |
+| Fastboot     | read-only console + flash/erase/format/unlock/lock/set-active as gated jobs                           | LIVE          |
+| ADB          | read-only shell, debloat, restore, push, sideload                                                     | LIVE          |
+| App Manager  | `pm list packages -f`, disable/enable/force-stop/clear/uninstall (`--user 0`), APK install            | LIVE          |
+| File Manager | `ls -la`, pull, push, delete — paths allowlisted before they reach `adb shell`                        | LIVE          |
+| Tools        | package lab: OTA/payload/Odin inspection, payload extraction, package flash                           | LIVE          |
+| Toolbox      | SHA-256 hasher, IMEI Luhn, hex viewer, scrcpy builder, scorecard                                      | LIVE          |
+| Safety       | seven-gate verdict, pre-flight checklist, consent, plan self-test                                     | LIVE          |
+| Flash Queue  | drag-and-drop images, browser hash + server re-hash, typed confirmation                               | LIVE          |
+| Partitions   | real `partition-size:*` from the device, per-partition flash, protected list                          | LIVE          |
+| Root Lab     | stock image stored, patched image flashed, root verified, unroot                                      | LIVE          |
+| Recovery     | sideload + reboot targets                                                                             | LIVE          |
+| Recovery+    | recovery catalogue, boot-vs-flash, format data, vbmeta, DSU commands, DFU timer, iTunes error decoder | LIVE / GUIDED |
+| Jailbreak    | chip + iOS verdict from public tool ranges — no automation, honest no-match path                      | VERDICT       |
+| Privacy      | score ring, Private DNS, AppOps generator, telemetry killer, ROM comparison, log scrubber             | LOCAL         |
+| Diagnostics  | 11 tests: real browser tests + real `dumpsys battery`, report with SHA-256                            | LIVE          |
+| Odin         | `tar.md5` verify → unpack → map → PIT check → one heimdall session                                    | LIVE          |
+| Rescue       | unbrick playbooks                                                                                     | REFERENCE     |
+| Backup       | pull persist/modem/boot/storage, manifest                                                             | LIVE          |
+| Receipts     | append-only hash chain, verify, export                                                                | LIVE          |
+| Devices      | 17-device unlock/root/relock/ARB intelligence                                                         | REFERENCE     |
+| Drivers      | udev rules, WinUSB, macOS, iOS notes                                                                  | REFERENCE     |
+| iOS          | identity, pair, recovery/DFU, restore (signed IPSW), SHSH                                             | LIVE          |
+| Logs         | full transcript                                                                                       | LIVE          |
 
 ## Troubleshooting
 

@@ -686,6 +686,72 @@ async function main() {
     const shshRes = await waitJob(shshJob.data.job.id);
     check('SHSH blobs saved', shshRes.status === 'done' && shshRes.result.files.length >= 1, shshRes.error || '');
 
+    console.log('\n[24] app manager and file manager (RC4)');
+    const adbDev = (await req('GET', '/api/devices?detail=1')).data.devices.android.find((d) => d.transport === 'adb');
+    const adbConsent = { checklist: true, backup: true, wipe: true, codenameConfirmed: 'panther' };
+    async function adbJob(kind, params, extra = {}) {
+      const p = await req('POST', '/api/plan', { kind, deviceId: adbDev.id, params, consent: adbConsent, ...extra });
+      if (!p.data.ok) return { planRefused: p.data.error };
+      const j = await req('POST', '/api/jobs', {
+        planId: p.data.plan.id,
+        word: p.data.plan.word,
+        params: p.data.plan.params,
+      });
+      if (!j.data.ok) return { jobRefused: j.data.error };
+      return waitJob(j.data.job.id);
+    }
+    const appsJob = await adbJob('adb.apps', { serial: adbDev.serial, filter: 'all' });
+    check('adb.apps lists the packages', appsJob.status === 'done' && appsJob.result.count === 3, appsJob.error || '');
+    check(
+      'package list carries apk paths',
+      appsJob.result.packages.every((p) => p.package && p.apk && p.apk.startsWith('/')),
+      JSON.stringify(appsJob.result.packages),
+    );
+    const disJob = await adbJob('adb.app-control', {
+      serial: adbDev.serial,
+      package: 'com.example.notes',
+      action: 'disable',
+    });
+    check('app disable succeeds', disJob.status === 'done' && disJob.result.ok === true, disJob.error || '');
+    const inject = await adbJob('adb.app-control', {
+      serial: adbDev.serial,
+      package: 'com.x; rm -rf /',
+      action: 'disable',
+    });
+    check(
+      'a shell-injection package name is refused',
+      inject.status === 'failed' && /not a package name/.test(inject.error || ''),
+      inject.error || '',
+    );
+    const lsJob = await adbJob('adb.ls', { serial: adbDev.serial, path: '/sdcard' });
+    check('adb.ls parses entries', lsJob.status === 'done' && lsJob.result.entries.length === 3, lsJob.error || '');
+    check(
+      'directories and files are distinguished',
+      lsJob.result.entries.some((e) => e.type === 'dir' && e.name === 'Pictures') &&
+        lsJob.result.entries.some((e) => e.type === 'file' && e.size === 2048),
+      JSON.stringify(lsJob.result.entries),
+    );
+    const rmJob = await adbJob('adb.rm', { serial: adbDev.serial, path: '/sdcard/notes.txt' });
+    check('adb.rm deletes a file', rmJob.status === 'done' && rmJob.result.deleted === true, rmJob.error || '');
+    const traversal = await adbJob('adb.rm', { serial: adbDev.serial, path: '/sdcard/../etc/passwd' });
+    check(
+      'path traversal is refused before it reaches the device',
+      traversal.status === 'failed' && /unsafe device path/.test(traversal.error || ''),
+      traversal.error || '',
+    );
+    const apkUp = await fetch(BASE + '/api/files/demo.apk', {
+      method: 'PUT',
+      headers: { 'x-flashdroid': '1' },
+      body: Buffer.alloc(4096, 0x50),
+    });
+    const apkFile = (await apkUp.json()).file;
+    const instJob = await adbJob('adb.install', { serial: adbDev.serial, reinstall: true }, { fileId: apkFile.id });
+    check(
+      'adb.install installs an uploaded apk',
+      instJob.status === 'done' && instJob.result.installed === true,
+      instJob.error || '',
+    );
+
     console.log('\n[13] UI bundle');
     const page = await fetch(BASE + '/');
     const htmlText = await page.text();

@@ -3,6 +3,25 @@
 Versions before 3.0 were a browser-only single-file UI. From 3.0 the app is a React UI
 driven by a local backend that owns the USB stack. Entries say which is which.
 
+## 6.2.0 — RC2–RC5 (Ultimate 6.x line)
+
+- **RC2 firmware trust**: a seventh gate on every operation that writes firmware — a
+  vendor-signed manifest verified against a key pinned on the machine and against the
+  file the server hashed. Receipts are signed mandatorily (Ed25519 key auto-generated in
+  the data directory); an unsigned ledger is invalid and blocks appends.
+- **RC3 native USB hotplug**: `server/lib/hotplug.js` watches udev on Linux and WMI on
+  Windows and triggers an immediate rescan; macOS has no CLI event source, so the 2 s
+  poll stays the mechanism there. Electron 31 → 45, electron-builder 24 → 26.
+- **RC4 App Manager and File Manager**: five new adb operations (`adb.apps`,
+  `adb.app-control`, `adb.install`, `adb.ls`, `adb.rm`) with two new UI sections.
+  Package names and device paths are validated against allowlists before they reach
+  `adb shell`; traversal and injection attempts are refused.
+- **RC5 installer verification**: the desktop workflow gains a `verify` job that fails if
+  any expected installer is missing or implausibly small, and records a SHA-256 for every
+  artifact before the release job publishes.
+- Tests: 10 server-level (trust + hotplug) and 9 new e2e assertions for the app and file
+  manager, including the injection and traversal refusals.
+
 ## 4.1.0 — desktop packaging
 
 - Launchers for Windows (`Flashdroid.bat`), macOS (`Flashdroid.command`, `make-app-bundle.sh`

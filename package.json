@@ -2,7 +2,7 @@
   "name": "flashdroid",
   "version": "4.1.0",
   "private": true,
-  "description": "Flash, root, repair and mirror Android devices from one safety-gated workflow — a local backend drives adb, fastboot, libimobiledevice and heimdall, with a React UI on top.",
+  "description": "Flash, root, repair and mirror Android devices from one safety-gated workflow \u2014 a local backend drives adb, fastboot, libimobiledevice and heimdall, with a React UI on top.",
   "main": "server/index.js",
   "engines": {
     "node": ">=18"
@@ -30,7 +30,7 @@
     "audit:fix": "npm audit fix && cd web-app && npm audit fix",
     "ci": "npm run lint && npm run typecheck && npm test",
     "test:usb": "node tests/usb.test.mjs",
-    "test:trust": "node --test server/test/trust.test.js"
+    "test:trust": "node --test server/test/"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

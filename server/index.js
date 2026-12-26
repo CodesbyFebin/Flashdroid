@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 
 const { sendJson, sendText, Hub, createRouter, parseUrl } = require('./lib/http');
 const api = require('./lib/api');
+const hotplugLib = require('./lib/hotplug');
 const jobs = require('./lib/jobs');
 const store = require('./lib/store');
 const tools = require('./lib/tools');
@@ -123,7 +124,15 @@ const server = http.createServer(async (req, res) => {
 const WATCH_MS = Number(process.env.FLASHDROID_WATCH_MS || 2000);
 let lastTransportSig = '';
 let lastUsb = [];
-let watcherState = { intervalMs: WATCH_MS, scans: 0, lastScanAt: null, usbSource: null, usbError: null };
+let watcherState = {
+  intervalMs: WATCH_MS,
+  scans: 0,
+  lastScanAt: null,
+  usbSource: null,
+  usbError: null,
+  hotplug: 'none',
+};
+let hotplug = null;
 
 function transportSig(d) {
   const flat = [...d.android, ...d.ios, ...d.samsung, ...d.qualcomm];
@@ -202,10 +211,15 @@ server.listen(PORT, HOST, () => {
   console.log(`device watcher: ${WATCH_MS} ms · transports + OS USB inventory (read-only)`);
   pollDevices();
   setInterval(pollDevices, WATCH_MS).unref();
+  /* Native hotplug where the OS has one: a notification triggers an immediate rescan.
+     The interval above stays as the fallback and is what macOS uses. */
+  hotplug = hotplugLib.start({ nudge: () => pollDevices(), log: (m) => console.log(m) });
+  watcherState.hotplug = hotplug.state.mechanism;
 });
 
 const shutdown = (signal) => {
   console.log(`\n${signal} — shutting down`);
+  if (hotplug) hotplug.stop();
   server.close(() => process.exit(0));
   /* V8 writes its coverage profile on a clean exit; a hard kill loses it. */
   setTimeout(() => process.exit(0), 1500).unref();
